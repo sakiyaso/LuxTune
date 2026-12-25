@@ -24,18 +24,16 @@ A desktop music player built with Electron and React. It plays local MP3 files, 
 
 ## Setup
 
-bash
-git clone https://github.com/sakiyaso/mp3_player.git
-cd mp3_player
-npm install
-npm start
+    git clone https://github.com/sakiyaso/mp3_player.git
+    cd mp3_player
+    npm install
+    npm start
 
 `npm start` builds the renderer and launches the Electron app.
 
 ## Development
 
-bash
-npm run dev
+    npm run dev
 
 This runs the webpack dev server for the renderer and starts Electron against it.
 
@@ -44,7 +42,7 @@ To produce a renderer build only, run `npm run build`. The output goes to `dist/
 ## Project layout
 
 - `electron/main.js`: Main process. Creates the window, handles IPC, and sets up ad blocking.
-- `electron/preload.js`: Exposes a small, typed bridge to the renderer through `contextBridge`.
+- `electron/preload.js`: Exposes a small bridge to the renderer through `contextBridge`.
 - `electron/ytmusic-login.js`: Opens the Google sign-in window on the `persist:youtube-music` session and reports whether sign-in succeeded.
 - `electron/ytmusic.js`, `electron/ytmusic-preload.js`: Embedded YouTube Music view policy and preload.
 - `electron/discovery.js`: Search for the Discovery tab.
