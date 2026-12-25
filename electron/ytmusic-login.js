@@ -83,16 +83,11 @@ function chromelessOptions(extra = {}) {
     ...extra,
   };
 
-  if (process.platform === 'darwin') {
-    options.trafficLightPosition = { x: 12, y: 12 };
-  } else {
-    // Windows and Linux.
-    options.titleBarOverlay = {
-      color: '#030303',
-      symbolColor: '#ffffff',
-      height: 36,
-    };
-  }
+  options.titleBarOverlay = {
+    color: '#030303',
+    symbolColor: '#ffffff',
+    height: 36,
+  };
 
   return options;
 }
@@ -171,11 +166,11 @@ function openLoginWindow(parent) {
     if (await isSignedIn()) finish(true);
   };
 
-  // Escape and Ctrl/Cmd+W close the window. The window is frameless, so this is the escape hatch.
+  // Escape and Ctrl+W close the window. The window is frameless, so this is the escape hatch.
   const onKeyDown = (event, input) => {
     if (input.type !== 'keyDown') return;
     const key = input.key.toLowerCase();
-    const closeCombo = key === 'escape' || (key === 'w' && (input.control || input.meta));
+    const closeCombo = key === 'escape' || (key === 'w' && input.control);
     if (closeCombo) {
       event.preventDefault();
       finish(false);

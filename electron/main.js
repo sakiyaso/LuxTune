@@ -216,7 +216,6 @@ function createWindow() {
 }
 
 function buildAppMenu() {
-  const isMac = process.platform === 'darwin';
   const openSettings = (tab) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('open-settings', tab);
@@ -224,7 +223,6 @@ function buildAppMenu() {
   };
 
   const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
     { role: 'fileMenu' },
     { role: 'editMenu' },
     { role: 'viewMenu' },
@@ -254,7 +252,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  app.quit();
 });
 
 app.on('web-contents-created', attachWebviewPolicy);
