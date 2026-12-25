@@ -1,5 +1,6 @@
 import React from 'react';
 import { getCoverUrl, defaultCoverArt, formatDuration } from '../utils/metadata';
+import DownloadButton from './DownloadButton';
 
 export default function Player({
   currentTrack,
@@ -17,6 +18,8 @@ export default function Player({
   onToggleShuffle,
   onCycleRepeat,
   onShowNowPlaying,
+  showDownload,
+  downloadVideoId,
 }) {
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
@@ -158,6 +161,9 @@ export default function Player({
           <span className="text-xs text-gray-400 w-10 tabular-nums">{formatDuration(duration)}</span>
         </div>
       </div>
+
+      {/* Download (visible only in Discovery) */}
+      {showDownload && <DownloadButton videoId={downloadVideoId} />}
 
       {/* Volume */}
       <div className="flex items-center gap-2 w-[150px] justify-end">

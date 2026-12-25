@@ -4,6 +4,7 @@ import Library from './components/Library';
 import Player from './components/Player';
 import NowPlaying from './components/NowPlaying';
 import Downloader from './components/Downloader';
+import Discovery from './components/Discovery';
 import FolderManager from './components/FolderManager';
 import DownloadToast from './components/DownloadToast';
 import SettingsModal from './components/SettingsModal';
@@ -17,6 +18,8 @@ export default function App() {
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showDownloader, setShowDownloader] = useState(false);
   const [showFolderManager, setShowFolderManager] = useState(false);
+  const [showDiscovery, setShowDiscovery] = useState(false);
+  const [ytVideoId, setYtVideoId] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [settingsTab, setSettingsTab] = useState(null);
@@ -115,7 +118,7 @@ export default function App() {
         <Sidebar
           folders={lib.library.folders || []}
           activeFolder={lib.activeFolder}
-          onSelectFolder={lib.setActiveFolder}
+          onSelectFolder={(id) => { setShowDiscovery(false); lib.setActiveFolder(id); }}
           onAddFolder={lib.createFolder}
           onRenameFolder={lib.renameFolder}
           onDeleteFolder={lib.deleteFolder}
@@ -125,26 +128,32 @@ export default function App() {
           collapsed={sidebarCollapsed}
           tracks={lib.library.tracks}
           activeDirPath={lib.activeDirPath}
-          onSelectDirPath={lib.setActiveDirPath}
+          onSelectDirPath={(dirPath) => { setShowDiscovery(false); lib.setActiveDirPath(dirPath); }}
+          discoveryActive={showDiscovery}
+          onOpenDiscovery={() => setShowDiscovery(true)}
         />
 
         <main className="flex-1 overflow-hidden bg-dark-900">
-          <Library
-            tracks={tracks}
-            currentTrack={player.currentTrack}
-            onPlayTrack={handlePlayTrack}
-            folders={lib.library.folders || []}
-            onAddTrackToFolder={lib.addTrackToFolder}
-            onRescan={lib.rescan}
-            isScanning={lib.isScanning}
-            onOpenDownloader={() => setShowDownloader(true)}
-            searchRef={searchRef}
-            activeFolder={lib.activeFolder}
-            folderName={activeFolderName}
-            allTracks={lib.library.tracks}
-            activeDirPath={lib.activeDirPath}
-            onSelectDirPath={lib.setActiveDirPath}
-          />
+          {showDiscovery ? (
+            <Discovery onVideoChange={setYtVideoId} />
+          ) : (
+            <Library
+              tracks={tracks}
+              currentTrack={player.currentTrack}
+              onPlayTrack={handlePlayTrack}
+              folders={lib.library.folders || []}
+              onAddTrackToFolder={lib.addTrackToFolder}
+              onRescan={lib.rescan}
+              isScanning={lib.isScanning}
+              onOpenDownloader={() => setShowDownloader(true)}
+              searchRef={searchRef}
+              activeFolder={lib.activeFolder}
+              folderName={activeFolderName}
+              allTracks={lib.library.tracks}
+              activeDirPath={lib.activeDirPath}
+              onSelectDirPath={lib.setActiveDirPath}
+            />
+          )}
         </main>
       </div>
 
@@ -164,6 +173,8 @@ export default function App() {
         onToggleShuffle={player.toggleShuffle}
         onCycleRepeat={player.cycleRepeat}
         onShowNowPlaying={() => setShowNowPlaying(true)}
+        showDownload={showDiscovery}
+        downloadVideoId={ytVideoId}
       />
 
       {showNowPlaying && (

@@ -40,7 +40,7 @@ function getTotalCount(node) {
 }
 
 function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapseSignal = 0 }) {
-  const [expanded, setExpanded] = useState(depth < 1);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (collapseSignal > 0) setExpanded(false);
@@ -117,6 +117,8 @@ export default function Sidebar({
   tracks,
   activeDirPath,
   onSelectDirPath,
+  discoveryActive,
+  onOpenDiscovery,
 }) {
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -177,13 +179,25 @@ export default function Sidebar({
         <button
           onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
           className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
-            activeFolder === null && activeDirPath === null ? 'bg-accent text-black' : 'text-gray-400 hover:text-white hover:bg-dark-700'
+            activeFolder === null && activeDirPath === null && !discoveryActive ? 'bg-accent text-black' : 'text-gray-400 hover:text-white hover:bg-dark-700'
           }`}
           title="All Music"
           aria-label="All Music"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </button>
+        <button
+          onClick={onOpenDiscovery}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+            discoveryActive ? 'bg-accent text-black' : 'text-gray-400 hover:text-white hover:bg-dark-700'
+          }`}
+          title="Discovery"
+          aria-label="Discovery"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
         </button>
         {folders.map((f) => (
@@ -210,7 +224,7 @@ export default function Sidebar({
           <svg className="w-5 h-5 text-accent" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
           </svg>
-          MP3 Player
+          LuxTune
         </h1>
       </div>
 
@@ -219,7 +233,7 @@ export default function Sidebar({
         <button
           onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
           className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
-            activeFolder === null && activeDirPath === null
+            activeFolder === null && activeDirPath === null && !discoveryActive
               ? 'bg-dark-700 text-accent border-l-2 border-accent'
               : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
           }`}
@@ -231,21 +245,43 @@ export default function Sidebar({
           <span className="text-xs text-gray-500">{totalTracks}</span>
         </button>
 
+        <button
+          onClick={onOpenDiscovery}
+          className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
+            discoveryActive
+              ? 'bg-dark-700 text-accent border-l-2 border-accent'
+              : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
+          }`}
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span className="flex-1 text-sm">Discovery</span>
+        </button>
+
         {/* Directories Section */}
         {hasDirectories && (
           <>
             <button
               onClick={() => setDirSectionExpanded(!dirSectionExpanded)}
-              className="w-full flex items-center gap-2 mt-3 px-4 py-1 group"
+              aria-expanded={dirSectionExpanded}
+              className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
+                activeDirPath !== null && !discoveryActive
+                  ? 'bg-dark-700 text-accent border-l-2 border-accent'
+                  : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
+              }`}
             >
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+              </svg>
+              <span className="flex-1 text-sm">Directories</span>
               <svg
-                className={`w-3 h-3 text-gray-500 group-hover:text-gray-300 transition-transform ${dirSectionExpanded ? 'rotate-90' : ''}`}
+                className={`w-3 h-3 flex-shrink-0 transition-transform ${dirSectionExpanded ? 'rotate-90' : ''}`}
                 fill="currentColor"
                 viewBox="0 0 20 20"
               >
                 <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
               </svg>
-              <span className="text-xs text-gray-500 uppercase tracking-wider group-hover:text-gray-300">Directories</span>
             </button>
 
             {dirSectionExpanded && (

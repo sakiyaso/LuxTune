@@ -4,6 +4,7 @@ import { THEMES, BRIGHTNESS_RANGE } from '../utils/settings';
 const TABS = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'sound', label: 'Sound' },
+  { id: 'playback', label: 'Playback' },
   { id: 'updates', label: 'Updates' },
 ];
 
@@ -78,6 +79,76 @@ function SoundPanel({ settings, onChange }) {
         className="w-full"
         aria-label="Startup volume"
       />
+    </section>
+  );
+}
+
+function PlaybackPanel() {
+  const [enabled, setEnabled] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const value = await window.electronAPI?.getAdBlockEnabled?.();
+        if (!cancelled && typeof value === 'boolean') setEnabled(value);
+      } catch {
+        // Keep the default when the bridge is unavailable.
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggle = async () => {
+    const next = !enabled;
+    setSaving(true);
+    setError('');
+    try {
+      await window.electronAPI.setAdBlockEnabled(next);
+      setEnabled(next);
+    } catch (err) {
+      setError(err.message || 'Could not save the setting');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-medium text-gray-300">Block ads in YouTube Music</h3>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Applies to the embedded player. Blocking pauses while you sign in.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Block ads in YouTube Music"
+          onClick={handleToggle}
+          disabled={!loaded || saving}
+          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            enabled ? 'bg-accent' : 'bg-gray-700'
+          }`}
+        >
+          <span
+            className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+              enabled ? 'translate-x-5' : 'translate-x-0.5'
+            }`}
+          />
+        </button>
+      </div>
+      {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
     </section>
   );
 }
@@ -230,6 +301,7 @@ export default function SettingsModal({ initialTab, settings, onChange, onClose 
         <div className="p-5 overflow-y-auto">
           {tab === 'appearance' && <AppearancePanel settings={settings} onChange={onChange} />}
           {tab === 'sound' && <SoundPanel settings={settings} onChange={onChange} />}
+          {tab === 'playback' && <PlaybackPanel />}
           {tab === 'updates' && <UpdatesPanel />}
         </div>
       </div>

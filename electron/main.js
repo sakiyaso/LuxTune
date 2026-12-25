@@ -1,8 +1,17 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 const { downloadAudio } = require('./downloader');
+const { searchTracks } = require('./discovery');
+const { attachWebviewPolicy, registerYtmusicHandlers } = require('./ytmusic');
+const {
+  openLoginWindow,
+  isLoginWindowOpen,
+  onLoginWindowOpen,
+  onLoginWindowClose,
+} = require('./ytmusic-login');
 
 const APP_DATA_DIR = path.join(require('os').homedir(), '.mp3player');
 const LIBRARY_PATH = path.join(APP_DATA_DIR, 'library.json');
@@ -124,6 +133,59 @@ async function readTrackMetadata(filePath) {
   };
 }
 
+const YTMUSIC_PARTITION = 'persist:youtube-music';
+const AD_BLOCK_CACHE_FILE = 'adblocker-ads-engine.bin';
+
+let adBlockerInstance = null;
+let adBlockerLoad = null;
+
+function isAdBlockEnabled() {
+  return readSettings().adBlockEnabled !== false;
+}
+
+// Builds the ad blocker once. The prebuilt ads list is fetched on first use and cached in userData.
+// On failure it logs once and resolves to null, so blocking stays off and the app keeps running.
+function loadAdBlocker() {
+  if (!adBlockerLoad) {
+    const caching = {
+      path: path.join(app.getPath('userData'), AD_BLOCK_CACHE_FILE),
+      read: (file) => fs.promises.readFile(file),
+      write: async (file, buffer) => {
+        await fs.promises.mkdir(path.dirname(file), { recursive: true });
+        await fs.promises.writeFile(file, buffer);
+      },
+    };
+    adBlockerLoad = ElectronBlocker.fromPrebuiltAdsOnly((input, init) => fetch(input, init), caching)
+      .then((blocker) => {
+        adBlockerInstance = blocker;
+        return blocker;
+      })
+      .catch((err) => {
+        console.warn('Ad blocker unavailable, continuing without it:', err && err.message);
+        return null;
+      });
+  }
+  return adBlockerLoad;
+}
+
+// Applies the setting and the sign-in state to the YouTube Music partition.
+// Blocking is off while a sign-in window is open, so Google's sign-in pages load untouched.
+function syncAdBlocking() {
+  if (!adBlockerInstance) return;
+  const ses = session.fromPartition(YTMUSIC_PARTITION);
+  const shouldBlock = isAdBlockEnabled() && !isLoginWindowOpen();
+  const isOn = adBlockerInstance.isBlockingEnabled(ses);
+  try {
+    if (shouldBlock && !isOn) adBlockerInstance.enableBlockingInSession(ses);
+    if (!shouldBlock && isOn) adBlockerInstance.disableBlockingInSession(ses);
+  } catch (err) {
+    console.warn('Ad blocking toggle failed:', err && err.message);
+  }
+}
+
+onLoginWindowOpen(syncAdBlocking);
+onLoginWindowClose(syncAdBlocking);
+
 let mainWindow = null;
 
 function createWindow() {
@@ -138,6 +200,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      webviewTag: true,
     },
     titleBarStyle: 'default',
     icon: null,
@@ -182,6 +245,8 @@ function buildAppMenu() {
 app.whenReady().then(() => {
   buildAppMenu();
   createWindow();
+  // The ad blocker loads in the background, so the window does not wait for it.
+  loadAdBlocker().then(syncAdBlocking);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -191,6 +256,9 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+app.on('web-contents-created', attachWebviewPolicy);
+registerYtmusicHandlers();
 
 // IPC Handlers
 
@@ -335,6 +403,26 @@ ipcMain.handle('open-external', (_event, url) => {
   return undefined;
 });
 
+ipcMain.handle('ytmusic-login', async () => {
+  try {
+    return (await openLoginWindow(mainWindow)) === true;
+  } catch (err) {
+    console.warn('YouTube Music sign-in failed:', err && err.message);
+    return false;
+  }
+});
+
+ipcMain.handle('get-ad-block-enabled', () => isAdBlockEnabled());
+
+ipcMain.handle('set-ad-block-enabled', async (_event, enabled) => {
+  const settings = readSettings();
+  settings.adBlockEnabled = Boolean(enabled);
+  writeSettings(settings);
+  if (!adBlockerInstance) await loadAdBlocker();
+  syncAdBlocking();
+  return true;
+});
+
 ipcMain.handle('get-last-download-dir', async () => {
   const settings = readSettings();
   return settings.lastDownloadDir || null;
@@ -423,5 +511,20 @@ ipcMain.handle('download-audio', async (_event, url, outputDir) => {
     return result;
   } catch (err) {
     return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('discovery-search', async (_event, query, source) => {
+  if (typeof query !== 'string' || !query.trim() || query.length > 200) {
+    return { success: false, error: 'Enter a search term up to 200 characters' };
+  }
+  if (source !== 'youtube' && source !== 'soundcloud') {
+    return { success: false, error: 'Unknown search source' };
+  }
+  try {
+    const results = await searchTracks(query.trim(), source);
+    return { success: true, results };
+  } catch (err) {
+    return { success: false, error: err.message || 'Search failed' };
   }
 });

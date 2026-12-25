@@ -58,6 +58,10 @@ export async function setLastDownloadDir(dirPath) {
   return window.electronAPI.setLastDownloadDir(dirPath);
 }
 
+export async function searchDiscovery(query, source) {
+  return window.electronAPI.searchDiscovery(query, source);
+}
+
 export function onDownloadProgress(callback) {
   return window.electronAPI.onDownloadProgress(callback);
 }

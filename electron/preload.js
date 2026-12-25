@@ -15,6 +15,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAppDataPath: () => ipcRenderer.invoke('get-app-data-path'),
   listSubdirectories: (dirPath) => ipcRenderer.invoke('list-subdirectories', dirPath),
   getLastDownloadDir: () => ipcRenderer.invoke('get-last-download-dir'),
+  searchDiscovery: (query, source) => ipcRenderer.invoke('discovery-search', query, source),
+  getYtmusicStatus: () => ipcRenderer.invoke('ytmusic-session-status'),
+  logoutYtmusic: () => ipcRenderer.invoke('ytmusic-logout'),
+  downloadYtmusic: (videoId) => ipcRenderer.invoke('ytmusic-download', videoId),
+  onYtmusicDownloadProgress: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('ytmusic-download-progress', handler);
+    return () => ipcRenderer.removeListener('ytmusic-download-progress', handler);
+  },
   onOpenSettings: (callback) => {
     ipcRenderer.on('open-settings', (_event, tab) => callback(tab));
   },
@@ -22,6 +31,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   setLastDownloadDir: (dirPath) => ipcRenderer.invoke('set-last-download-dir', dirPath),
+  loginYtmusic: () => ipcRenderer.invoke('ytmusic-login'),
+  getAdBlockEnabled: () => ipcRenderer.invoke('get-ad-block-enabled'),
+  setAdBlockEnabled: (enabled) => ipcRenderer.invoke('set-ad-block-enabled', enabled),
 
   onDownloadProgress: (callback) => {
     const handler = (_event, data) => callback(data);
