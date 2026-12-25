@@ -24,8 +24,8 @@ A desktop music player built with Electron and React. It plays local MP3 files, 
 
 ## Setup
 
-    git clone https://github.com/sakiyaso/mp3_player.git
-    cd mp3_player
+    git clone https://github.com/sakiyaso/LuxTune.git
+    cd LuxTune
     npm install
     npm start
 

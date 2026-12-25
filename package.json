@@ -1,5 +1,5 @@
 {
-  "name": "mp3-player",
+  "name": "luxtune",
   "version": "1.0.0",
   "description": "Desktop music player built with Electron and React",
   "main": "electron/main.js",

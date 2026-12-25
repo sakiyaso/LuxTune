@@ -347,7 +347,7 @@ ipcMain.handle('list-subdirectories', async (_event, dirPath) => {
   return result;
 });
 
-const RELEASES_API_URL = 'https://api.github.com/repos/sakiyaso/mp3_player/releases/latest';
+const RELEASES_API_URL = 'https://api.github.com/repos/sakiyaso/LuxTune/releases/latest';
 
 // Returns a positive number when a is newer than b, negative when older, 0 when equal.
 function compareVersions(a, b) {
@@ -369,7 +369,7 @@ ipcMain.handle('check-for-updates', async () => {
     const response = await fetch(RELEASES_API_URL, {
       headers: {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'mp3-player',
+        'User-Agent': 'luxtune',
       },
       signal: AbortSignal.timeout(10000),
     });
