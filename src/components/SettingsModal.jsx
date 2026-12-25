@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { THEMES, BRIGHTNESS_RANGE } from '../utils/settings';
+import { THEMES, BRIGHTNESS_RANGE, CUSTOM_THEME_ID } from '../utils/settings';
 
 const TABS = [
   { id: 'appearance', label: 'Appearance' },
@@ -9,6 +9,7 @@ const TABS = [
 ];
 
 function AppearancePanel({ settings, onChange }) {
+  const isCustom = settings.theme === CUSTOM_THEME_ID;
   return (
     <div className="space-y-6">
       <section>
@@ -36,6 +37,36 @@ function AppearancePanel({ settings, onChange }) {
               </button>
             );
           })}
+          <div
+            className={`col-span-2 flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border text-sm transition-colors ${
+              isCustom ? 'border-accent text-white' : 'border-gray-700 text-gray-400'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => onChange({ theme: CUSTOM_THEME_ID })}
+              aria-pressed={isCustom}
+              className="flex items-center gap-3 rounded-md hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span
+                className="w-4 h-4 rounded-full flex-shrink-0 border border-gray-600"
+                style={{ backgroundColor: settings.customColor }}
+              />
+              Custom
+            </button>
+            <label className="flex items-center gap-2 text-xs text-gray-400">
+              <span>{settings.customColor}</span>
+              <input
+                type="color"
+                value={settings.customColor}
+                onChange={(e) =>
+                  onChange({ theme: CUSTOM_THEME_ID, customColor: e.target.value })
+                }
+                aria-label="Custom accent color"
+                className="h-7 w-10 cursor-pointer rounded border border-gray-600 bg-transparent p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+            </label>
+          </div>
         </div>
       </section>
 

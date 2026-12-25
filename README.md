@@ -13,7 +13,23 @@ A desktop music player built with Electron and React. It plays local MP3 files, 
 - **Ad blocking:** Blocks ads in the embedded YouTube Music view. It is on by default and can be turned off in Settings > Playback. Blocking pauses while the sign-in window is open.
 - **Search:** Real-time filtering across title, artist, and album.
 - **Keyboard shortcuts:** Space (play/pause), Arrow keys (previous/next), Ctrl+F (search).
-- **Dark theme:** Dark UI with a green accent.
+- **Color themes:** Eight built-in themes and a Custom color picker. See [Themes](#themes).
+
+## Themes
+
+Choose a theme in Settings > Appearance. The theme, custom color, brightness, and startup volume are saved and restored the next time you open the app.
+
+| Theme | Look |
+| --- | --- |
+| Dark | Default. Near-black surfaces with a green accent. |
+| Midnight | Deep navy surfaces with a blue accent. |
+| AMOLED | Pure black surfaces, with a green accent. Suited to OLED screens. |
+| Warm | Brown-tinted surfaces with an orange accent. |
+| Purple | Dark violet surfaces with a purple accent. |
+| Forest | Dark green surfaces with a bright green accent. |
+| Rose | Dark plum surfaces with a pink accent. |
+| Light | Light gray and white surfaces with a dark green accent. |
+| Custom | Pick any color. Surfaces are dark tints of that color, and the accent is the color itself. |
 
 ## Prerequisites
 
