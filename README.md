@@ -1,25 +1,58 @@
-# MP3 Player
+# LuxTune
 
-A desktop music player built with Electron and React. Plays local MP3 files, organizes music into folders/playlists, reads ID3 metadata, and can download audio from URLs using yt-dlp.
+A desktop music player built with Electron and React. It plays local MP3 files, organizes them into folders and playlists, reads ID3 metadata, and downloads audio from URLs with yt-dlp. A Discovery tab embeds YouTube Music, SoundCloud, and Spotify.
 
 ## Features
 
-- **Library Scanner** — Recursively scans directories for MP3 files and reads ID3 tags (title, artist, album, year, duration, cover art)
-- **Audio Playback** — Play/pause, next/previous, seek bar, volume control, shuffle, repeat (off/all/one)
-- **Folder System** — Create named folders, assign tracks to multiple folders, drag-and-drop support, right-click context menu
-- **Music Downloader** — Download audio from YouTube, SoundCloud, and other sites via yt-dlp with real-time progress
-- **Search** — Real-time filtering across title, artist, and album
-- **Keyboard Shortcuts** — Space (play/pause), Arrow keys (prev/next), Ctrl+F (search)
-- **Dark Theme** — Spotify-inspired dark UI with green accent
+- **Library scanner:** Recursively scans folders for MP3 files and reads ID3 tags (title, artist, album, year, duration, cover art).
+- **Audio playback:** Play and pause, next and previous, seek bar, volume, shuffle, and repeat (off, all, one).
+- **Folder system:** Create named folders, assign tracks to more than one folder, drag and drop, and a right-click context menu.
+- **Music downloader:** Downloads audio from YouTube, SoundCloud, and other sites through yt-dlp, with live progress.
+- **Discovery:** Embedded YouTube Music, SoundCloud, and Spotify tabs.
+- **YouTube Music sign-in:** The Log in button opens a Google sign-in window. Press Escape or Ctrl+W (Cmd+W on macOS) to close it without signing in.
+- **Ad blocking:** Blocks ads in the embedded YouTube Music view. It is on by default and can be turned off in Settings > Playback. Blocking pauses while the sign-in window is open.
+- **Search:** Real-time filtering across title, artist, and album.
+- **Keyboard shortcuts:** Space (play/pause), Arrow keys (previous/next), Ctrl+F (search).
+- **Dark theme:** Dark UI with a green accent.
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18+)
+- [Node.js](https://nodejs.org/) 18 or newer
 - [npm](https://www.npmjs.com/)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (optional, for downloading — install with `pip install yt-dlp`)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (optional, for downloading; install with `pip install yt-dlp`)
 - [FFmpeg](https://ffmpeg.org/) (optional, required by yt-dlp for audio conversion)
 
 ## Setup
 
 bash
+git clone https://github.com/sakiyaso/mp3_player.git
 cd mp3_player
+npm install
+npm start
+
+`npm start` builds the renderer and launches the Electron app.
+
+## Development
+
+bash
+npm run dev
+
+This runs the webpack dev server for the renderer and starts Electron against it.
+
+To produce a renderer build only, run `npm run build`. The output goes to `dist/`.
+
+## Project layout
+
+- `electron/main.js`: Main process. Creates the window, handles IPC, and sets up ad blocking.
+- `electron/preload.js`: Exposes a small, typed bridge to the renderer through `contextBridge`.
+- `electron/ytmusic-login.js`: Opens the Google sign-in window on the `persist:youtube-music` session and reports whether sign-in succeeded.
+- `electron/ytmusic.js`, `electron/ytmusic-preload.js`: Embedded YouTube Music view policy and preload.
+- `electron/discovery.js`: Search for the Discovery tab.
+- `electron/downloader.js`: yt-dlp wrapper for downloads.
+- `src/`: React renderer. `src/components/` holds the UI, and `src/utils/` holds shared helpers.
+
+## Privacy notes
+
+- Sign-in cookies stay in Electron's `persist:youtube-music` session on your machine.
+- The app does not log user activity.
+- The ad filter list is fetched once and cached in the app's user data folder.
