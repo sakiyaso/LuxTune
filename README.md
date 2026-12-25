@@ -9,7 +9,7 @@ A desktop music player built with Electron and React. It plays local MP3 files, 
 - **Folder system:** Create named folders, assign tracks to more than one folder, drag and drop, and a right-click context menu.
 - **Music downloader:** Downloads audio from YouTube, SoundCloud, and other sites through yt-dlp, with live progress.
 - **Discovery:** Embedded YouTube Music, SoundCloud, and Spotify tabs.
-- **YouTube Music sign-in:** The Log in button opens a Google sign-in window. Press Escape or Ctrl+W (Cmd+W on macOS) to close it without signing in.
+- **YouTube Music sign-in:** The Log in button opens a Google sign-in window. Press Escape or Ctrl+W to close it without signing in.
 - **Ad blocking:** Blocks ads in the embedded YouTube Music view. It is on by default and can be turned off in Settings > Playback. Blocking pauses while the sign-in window is open.
 - **Search:** Real-time filtering across title, artist, and album.
 - **Keyboard shortcuts:** Space (play/pause), Arrow keys (previous/next), Ctrl+F (search).
