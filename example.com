@@ -1,0 +1,1 @@
+The debug line I added to electron/ytmusic.js has not printed yet. Restart the app with cd your workspace && npm run dev, open a Browser tab, load example.com, and paste whatever appears in the terminal. I'll remove the debug line once we find the cause.

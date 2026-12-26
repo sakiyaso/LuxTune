@@ -11,8 +11,8 @@ LuxTune currently runs on Linux only. macOS support may come later, but not soon
 - **Library scanner:** Recursively scans folders for MP3 files and reads ID3 tags (title, artist, album, year, duration, cover art).
 - **Audio playback:** Play and pause, next and previous, seek bar, volume, shuffle, and repeat (off, all, one).
 - **Folder system:** Create named folders, assign tracks to more than one folder, drag and drop, and a right-click context menu.
-- **Music downloader:** Downloads audio from YouTube, SoundCloud, and other sites through yt-dlp, with live progress.
-- **Discovery:** Embedded YouTube Music, SoundCloud, and Spotify tabs.
+- **Music downloader (in progress, not working at the moment):** Downloads audio from YouTube, SoundCloud, and other sites through yt-dlp, with live progress.
+- **Discovery:** Embedded YouTube Music and SoundCloud tabs, plus a built-in Browser tab. The Spotify tab is still in progress and not working at the moment.
 - **YouTube Music sign-in:** The Log in button opens a Google sign-in window. Press Escape or Ctrl+W to close it without signing in.
 - **Ad blocking:** Blocks ads in the embedded YouTube Music view. It is on by default and can be turned off in Settings > Playback. Blocking pauses while the sign-in window is open.
 - **Search:** Real-time filtering across title, artist, and album.
