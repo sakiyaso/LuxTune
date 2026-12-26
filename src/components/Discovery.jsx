@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import EmbeddedBrowser from './EmbeddedBrowser';
 
 const YT_ID = 'youtube-music';
+const BROWSER_ID = 'browser';
 const SIGN_IN_TIMEOUT_MS = 60000;
 const SIGN_IN_PATH = /signin|login/i;
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
@@ -28,6 +30,13 @@ const SERVICES = [
     url: 'https://open.spotify.com/',
     signInUrl: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F',
     partition: 'persist:spotify',
+  },
+  {
+    id: BROWSER_ID,
+    label: 'LuxTune',
+    domain: '',
+    url: 'https://search.brave.com/',
+    partition: 'persist:browser',
   },
 ];
 
@@ -73,8 +82,8 @@ export default function Discovery({ onVideoChange }) {
 
   const service = SERVICES.find((item) => item.id === serviceId) || SERVICES[0];
   const stage = stages[service.id] || 'prompt';
-  // YouTube Music plays without signing in, so it has no sign-in overlay.
-  const needsSignIn = service.id !== YT_ID;
+  // YouTube Music and the Browser tab need no sign-in, so they have no sign-in overlay.
+  const needsSignIn = service.id !== YT_ID && service.id !== BROWSER_ID;
 
   // Clears the reported track when this view closes, so the Download button never acts on a stale track.
   useEffect(() => () => {
@@ -203,11 +212,11 @@ export default function Discovery({ onVideoChange }) {
 
   return (
     <div className="flex flex-col h-full">
-      <header className="px-6 pt-6 pb-4 border-b border-gray-800 flex-shrink-0">
+      <header className="px-6 pt-3 pb-3 border-b border-gray-800 flex-shrink-0">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-bold text-white">Discovery</h2>
-            <p className="text-sm text-gray-400 mt-1">
+            <h2 className="text-lg font-bold text-white leading-tight">Discovery</h2>
+            <p className="text-xs text-gray-400 mt-0.5">
               Browse and play music. YouTube Music plays without signing in.
             </p>
           </div>
@@ -226,6 +235,7 @@ export default function Discovery({ onVideoChange }) {
             <button
               type="button"
               onClick={handleReload}
+              hidden={service.id === BROWSER_ID}
               className="px-3 py-1.5 bg-dark-700 text-gray-300 rounded-lg text-xs font-medium hover:bg-dark-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Reload
@@ -233,7 +243,7 @@ export default function Discovery({ onVideoChange }) {
           </div>
         </div>
 
-        <div role="tablist" aria-label="Music service" className="mt-4 flex gap-2">
+        <div role="tablist" aria-label="Music service" className="mt-2 flex gap-2">
           {SERVICES.map((item) => {
             const selected = serviceId === item.id;
             return (
@@ -256,6 +266,9 @@ export default function Discovery({ onVideoChange }) {
         </div>
       </header>
 
+      {service.id === BROWSER_ID ? (
+        <EmbeddedBrowser />
+      ) : (
       <div className="relative flex-1 min-h-0 bg-dark-900">
         {showOverlay && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-dark-900">
@@ -286,6 +299,7 @@ export default function Discovery({ onVideoChange }) {
           className="absolute inset-0 w-full h-full"
         />
       </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import VolumeControl from './VolumeControl';
 
 function buildDirTree(tracks) {
   const dirCounts = {};
@@ -119,6 +120,8 @@ export default function Sidebar({
   onSelectDirPath,
   discoveryActive,
   onOpenDiscovery,
+  volume,
+  onSetVolume,
 }) {
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -426,6 +429,17 @@ export default function Sidebar({
             </svg>
             New Playlist
           </button>
+        )}
+
+        {discoveryActive && (
+          <div className="mt-3">
+            <VolumeControl
+              volume={volume}
+              onSetVolume={onSetVolume}
+              wrapperClassName="justify-center"
+              sliderClassName="w-32"
+            />
+          </div>
         )}
       </div>
 

@@ -131,6 +131,8 @@ export default function App() {
           onSelectDirPath={(dirPath) => { setShowDiscovery(false); lib.setActiveDirPath(dirPath); }}
           discoveryActive={showDiscovery}
           onOpenDiscovery={() => setShowDiscovery(true)}
+          volume={player.volume}
+          onSetVolume={player.setVolume}
         />
 
         <main className="flex-1 overflow-hidden bg-dark-900">
@@ -173,6 +175,7 @@ export default function App() {
         onToggleShuffle={player.toggleShuffle}
         onCycleRepeat={player.cycleRepeat}
         onShowNowPlaying={() => setShowNowPlaying(true)}
+        compact={showDiscovery}
         showDownload={showDiscovery}
         downloadVideoId={ytVideoId}
       />

@@ -3,7 +3,11 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const ALLOWED_PARTITIONS = ['persist:youtube-music', 'persist:soundcloud', 'persist:spotify'];
+// The Browser tab uses its own partition. It may load any http(s) site, so it is kept apart from the music services.
+const BROWSER_PARTITION = 'persist:browser';
+const BROWSER_PLATFORMS = { win32: 'Windows NT 10.0; Win64; x64', darwin: 'Macintosh; Intel Mac OS X 10_15_7' };
+const BROWSER_USER_AGENT = `Mozilla/5.0 (${BROWSER_PLATFORMS[process.platform] || 'X11; Linux x86_64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome.split('.')[0]}.0.0.0 Safari/537.36`;
+const ALLOWED_PARTITIONS = ['persist:youtube-music', 'persist:soundcloud', 'persist:spotify', BROWSER_PARTITION];
 const YTMUSIC_PARTITION = 'persist:youtube-music';
 const ALLOWED_HOSTS = ['music.youtube.com', 'youtube.com', 'google.com', 'soundcloud.com', 'spotify.com'];
 const SIGN_IN_COOKIE_NAMES = ['SAPISID', '__Secure-3PAPISID'];
@@ -27,6 +31,23 @@ function isAllowedUrl(rawUrl) {
   } catch {
     return false;
   }
+}
+
+function isWebUrl(rawUrl) {
+  try {
+    const { protocol } = new URL(rawUrl);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+// Links that would open a new window load in the same Browser view instead.
+function guardBrowserGuest(guest) {
+  guest.setWindowOpenHandler(({ url }) => {
+    if (isWebUrl(url)) guest.loadURL(url).catch(() => {});
+    return { action: 'deny' };
+  });
 }
 
 function openInSystemBrowser(rawUrl) {
@@ -53,15 +74,22 @@ function guardGuest(guest) {
 
 function attachWebviewPolicy(_event, contents) {
   if (contents.getType() === 'webview') {
-    guardGuest(contents);
+    if (contents.session === session.fromPartition(BROWSER_PARTITION)) {
+      guardBrowserGuest(contents);
+    } else {
+      guardGuest(contents);
+    }
     return;
   }
 
   contents.on('will-attach-webview', (event, webPreferences, params) => {
-    if (!ALLOWED_PARTITIONS.includes(params.partition) || !isAllowedUrl(params.src || '')) {
+    const isBrowser = params.partition === BROWSER_PARTITION;
+    const srcAllowed = isBrowser ? isWebUrl(params.src || '') : isAllowedUrl(params.src || '');
+    if (!ALLOWED_PARTITIONS.includes(params.partition) || !srcAllowed) {
       event.preventDefault();
       return;
     }
+    if (isBrowser) session.fromPartition(BROWSER_PARTITION).setUserAgent(BROWSER_USER_AGENT);
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
