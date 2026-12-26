@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { resolveTools } = require('./tools');
 
 const SEARCH_PREFIX = { youtube: 'ytsearch', soundcloud: 'scsearch' };
 const MAX_RESULTS = 20;
@@ -21,7 +22,8 @@ function pickThumbnail(entry) {
   return typeof entry.thumbnail === 'string' ? entry.thumbnail : null;
 }
 
-function searchTracks(query, source) {
+async function searchTracks(query, source) {
+  const tools = await resolveTools();
   return new Promise((resolve, reject) => {
     const prefix = SEARCH_PREFIX[source];
     if (!prefix) {
@@ -38,7 +40,7 @@ function searchTracks(query, source) {
       `${prefix}${MAX_RESULTS}:${query}`,
     ];
 
-    const proc = spawn('yt-dlp', args);
+    const proc = spawn(tools.ytDlp, args, { env: tools.env });
     let stdout = '';
     let stderr = '';
     let settled = false;

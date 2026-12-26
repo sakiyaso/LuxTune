@@ -39,8 +39,7 @@ Choose a theme in Settings > Appearance. The theme, custom color, brightness, an
 
 - [Node.js](https://nodejs.org/) 18 or newer
 - [npm](https://www.npmjs.com/)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) (optional, for downloading; install with `pip install yt-dlp`)
-- [FFmpeg](https://ffmpeg.org/) (optional, required by yt-dlp for audio conversion)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org/): downloaded automatically on first launch on Linux x86_64. On other systems, install both yourself (for example, `pip install yt-dlp`) and make sure they are on your PATH.
 
 ## Setup
 
@@ -50,6 +49,8 @@ Choose a theme in Settings > Appearance. The theme, custom color, brightness, an
     npm start
 
 `npm start` builds the renderer and launches the Electron app.
+
+On first launch, the app downloads yt-dlp and FFmpeg into its own data folder (on Linux, `~/.config/luxtune/bin`), so you do not have to install them yourself. This needs an internet connection and happens once. The download is about 83 MB in total: roughly 41 MB for yt-dlp and 42 MB for FFmpeg. If the download fails, the app falls back to yt-dlp and FFmpeg on your PATH, if they are installed. Automatic download currently covers Linux x86_64 only.
 
 ## Development
 

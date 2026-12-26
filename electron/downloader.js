@@ -1,7 +1,9 @@
 const { spawn } = require('child_process');
 const path = require('path');
+const { resolveTools } = require('./tools');
 
-function downloadAudio(url, outputDir, onProgress) {
+async function downloadAudio(url, outputDir, onProgress) {
+  const tools = await resolveTools();
   return new Promise((resolve, reject) => {
     const outputTemplate = path.join(outputDir, '%(title)s.%(ext)s');
     const args = [
@@ -14,7 +16,7 @@ function downloadAudio(url, outputDir, onProgress) {
       url,
     ];
 
-    const proc = spawn('yt-dlp', args);
+    const proc = spawn(tools.ytDlp, args, { env: tools.env });
     let outputFilePath = '';
     let stderrData = '';
 

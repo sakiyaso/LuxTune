@@ -2,6 +2,7 @@ const { app, ipcMain, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
+const { resolveTools } = require('./tools');
 
 // The Browser tab uses its own partition. It may load any http(s) site, so it is kept apart from the music services.
 const BROWSER_PARTITION = 'persist:browser';
@@ -117,7 +118,8 @@ function sendProgress(job, percent) {
   }
 }
 
-function runDownload(job) {
+async function runDownload(job) {
+  const tools = await resolveTools();
   return new Promise((resolve) => {
     const musicDir = app.getPath('music');
     fs.mkdirSync(musicDir, { recursive: true });
@@ -139,9 +141,9 @@ function runDownload(job) {
     ];
 
     const child = execFile(
-      'yt-dlp',
+      tools.ytDlp,
       args,
-      { timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
+      { env: tools.env, timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
       (err, stdoutText, stderrText) => {
         if (err) {
           resolve({ ok: false, error: describeFailure(err, stderrText || '') });

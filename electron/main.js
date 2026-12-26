@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 const { downloadAudio } = require('./downloader');
 const { searchTracks } = require('./discovery');
+const { resolveTools } = require('./tools');
 const { attachWebviewPolicy, registerYtmusicHandlers } = require('./ytmusic');
 const {
   openLoginWindow,
@@ -249,6 +250,8 @@ app.whenReady().then(() => {
   createWindow();
   // The ad blocker loads in the background, so the window does not wait for it.
   loadAdBlocker().then(syncAdBlocking);
+  // Downloads yt-dlp and ffmpeg in the background on first launch, if they are missing.
+  resolveTools();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
