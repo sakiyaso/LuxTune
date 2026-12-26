@@ -12,6 +12,8 @@ const {
   onLoginWindowOpen,
   onLoginWindowClose,
 } = require('./ytmusic-login');
+const browserView = require('./browser-view');
+const { openBrowser } = require('./browser-window');
 
 const APP_DATA_DIR = path.join(require('os').homedir(), '.mp3player');
 const LIBRARY_PATH = path.join(APP_DATA_DIR, 'library.json');
@@ -216,6 +218,7 @@ function createWindow() {
 }
 
 function buildAppMenu() {
+  const isMac = process.platform === 'darwin';
   const openSettings = (tab) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('open-settings', tab);
@@ -223,6 +226,7 @@ function buildAppMenu() {
   };
 
   const template = [
+    ...(isMac ? [{ role: 'appMenu' }] : []),
     { role: 'fileMenu' },
     { role: 'editMenu' },
     { role: 'viewMenu' },
@@ -252,13 +256,37 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  app.quit();
+  if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('web-contents-created', attachWebviewPolicy);
 registerYtmusicHandlers();
 
 // IPC Handlers
+
+// Embedded browser for Discovery. The renderer reports its container rect and main sizes the view to it.
+ipcMain.handle('browser-attach', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (win) browserView.attach(win);
+  return { site: browserView.getSite() };
+});
+
+ipcMain.handle('browser-set-site', (_event, site) => browserView.setSite(site));
+
+ipcMain.handle('browser-set-bounds', (_event, rect) => {
+  browserView.setBounds(rect);
+  return true;
+});
+
+ipcMain.handle('browser-detach', () => {
+  browserView.detach();
+  return true;
+});
+
+ipcMain.handle('browser-open', (event, site) => {
+  openBrowser(BrowserWindow.fromWebContents(event.sender), site);
+  return true;
+});
 
 ipcMain.handle('select-directory', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {

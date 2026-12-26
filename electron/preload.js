@@ -41,3 +41,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('download-progress', handler);
   },
 });
+
+contextBridge.exposeInMainWorld('appBrowser', {
+  attach: () => ipcRenderer.invoke('browser-attach'),
+  setSite: (site) => ipcRenderer.invoke('browser-set-site', site),
+  setBounds: (rect) => ipcRenderer.invoke('browser-set-bounds', {
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height,
+  }),
+  detach: () => ipcRenderer.invoke('browser-detach'),
+  open: (site) => ipcRenderer.invoke('browser-open', site),
+});
