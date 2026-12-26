@@ -2,6 +2,10 @@
 
 A desktop music player built with Electron and React. It plays local MP3 files, organizes them into folders and playlists, reads ID3 metadata, and downloads audio from URLs with yt-dlp. A Discovery tab embeds YouTube Music, SoundCloud, and Spotify.
 
+## Platform support
+
+LuxTune currently runs on Linux only. macOS support may come later, but not soon.
+
 ## Features
 
 - **Library scanner:** Recursively scans folders for MP3 files and reads ID3 tags (title, artist, album, year, duration, cover art).
