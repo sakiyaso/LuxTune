@@ -390,6 +390,21 @@ function compareVersions(a, b) {
   return 0;
 }
 
+// Lists the images the build copies into dist/media from the project media/ folder.
+ipcMain.handle('list-media-images', () => {
+  const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+  const mediaDir = path.join(__dirname, '..', 'dist', 'media');
+  try {
+    return fs
+      .readdirSync(mediaDir, { withFileTypes: true })
+      .filter((e) => e.isFile() && IMAGE_EXTENSIONS.has(path.extname(e.name).toLowerCase()))
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+});
+
 ipcMain.handle('get-app-version', () => app.getVersion());
 
 ipcMain.handle('check-for-updates', async () => {

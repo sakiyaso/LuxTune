@@ -253,7 +253,7 @@ export default function Discovery({ onVideoChange }) {
                 role="tab"
                 aria-selected={selected}
                 onClick={() => handleServiceChange(item.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition duration-150 ease-out hover:-translate-y-0.5 hover:scale-105 hover:shadow-lg active:translate-y-0 active:scale-100 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   selected
                     ? 'bg-accent text-black'
                     : 'bg-dark-700 text-gray-300 hover:text-white hover:bg-dark-800'

@@ -5,8 +5,6 @@ const PARTITION = 'persist:browser';
 const SEARCH_URL = 'https://www.bing.com/search?q=';
 const DOMAIN_PATTERN = /^[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?$/;
 const ERR_ABORTED = -3;
-const BACKGROUND_URL = 'media/background.jpg';
-
 let tabCounter = 0;
 
 // A blank tab (no startUrl) shows the LuxTune start page instead of a webview.
@@ -127,9 +125,75 @@ function WebviewPane({ tab, active, onUpdate, registerView }) {
   );
 }
 
-// The start page: LuxTune name in large type above a centered search bar, over the optional media/background.jpg.
+const BACKGROUND_STORAGE_KEY = 'luxtune.browserBackground';
+
+const GRADIENTS = [
+  { id: 'sunset', label: 'Sunset', css: 'linear-gradient(135deg, #f97316 0%, #db2777 100%)' },
+  { id: 'ocean', label: 'Ocean', css: 'linear-gradient(135deg, #0ea5e9 0%, #1e3a8a 100%)' },
+  { id: 'aurora', label: 'Aurora', css: 'linear-gradient(135deg, #22c55e 0%, #06b6d4 50%, #6d28d9 100%)' },
+  { id: 'midnight', label: 'Midnight', css: 'linear-gradient(135deg, #0f172a 0%, #4c1d95 100%)' },
+  { id: 'ember', label: 'Ember', css: 'linear-gradient(135deg, #7f1d1d 0%, #f59e0b 100%)' },
+  { id: 'rose', label: 'Rose', css: 'linear-gradient(135deg, #fb7185 0%, #7e22ce 100%)' },
+];
+
+// The start page background is stored as { enabled, kind, file, gradient }.
+// Older saves hold only { enabled, file }, which still loads as an image background.
+// Unreadable or missing data means no background.
+function loadBackground() {
+  const fallback = { enabled: false, kind: 'image', file: '', gradient: '' };
+  try {
+    const saved = JSON.parse(localStorage.getItem(BACKGROUND_STORAGE_KEY));
+    if (saved && typeof saved === 'object') {
+      return {
+        enabled: Boolean(saved.enabled),
+        kind: saved.kind === 'gradient' ? 'gradient' : 'image',
+        file: typeof saved.file === 'string' ? saved.file : '',
+        gradient: GRADIENTS.some((item) => item.id === saved.gradient) ? saved.gradient : '',
+      };
+    }
+  } catch {
+    // Storage is unavailable or holds invalid data. Fall through to the default.
+  }
+  return fallback;
+}
+
+// Returns the CSS image layer for the chosen background, or null when none applies.
+function backgroundLayer(background) {
+  if (!background.enabled) return null;
+  if (background.kind === 'gradient') {
+    const gradient = GRADIENTS.find((item) => item.id === background.gradient);
+    return gradient ? gradient.css : null;
+  }
+  return background.file ? `url("${mediaUrl(background.file)}")` : null;
+}
+
+function saveBackground(background) {
+  try {
+    localStorage.setItem(BACKGROUND_STORAGE_KEY, JSON.stringify(background));
+  } catch {
+    // Storage is full or unavailable. The choice still applies until the app closes.
+  }
+}
+
+// Images live in the project media/ folder, which the build copies to dist/media.
+function mediaUrl(file) {
+  return `media/${encodeURIComponent(file)}`;
+}
+
+function optionClass(selected) {
+  return `w-full rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+    selected ? 'bg-accent font-medium text-black' : 'text-gray-200 hover:bg-dark-700 hover:text-white'
+  }`;
+}
+
+// The start page: LuxTune name in large type above a centered search bar, over an optional background image.
 function NewTabPage({ onSearch }) {
   const [query, setQuery] = useState('');
+  const [background, setBackground] = useState(loadBackground);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [images, setImages] = useState([]);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -137,13 +201,154 @@ function NewTabPage({ onSearch }) {
     if (target) onSearch(target);
   };
 
+  const updateBackground = (next) => {
+    setBackground(next);
+    saveBackground(next);
+  };
+
+  useEffect(() => {
+    const api = window.electronAPI;
+    if (!api || typeof api.listMediaImages !== 'function') return undefined;
+    let cancelled = false;
+    api
+      .listMediaImages()
+      .then((files) => {
+        if (!cancelled && Array.isArray(files)) setImages(files);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const handlePointerDown = (event) => {
+      const insideMenu = menuRef.current && menuRef.current.contains(event.target);
+      const onButton = buttonRef.current && buttonRef.current.contains(event.target);
+      if (!insideMenu && !onButton) setMenuOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const layer = backgroundLayer(background);
+  const pageStyle = layer
+    ? { backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.8)), ${layer}` }
+    : undefined;
+
   return (
     <div
       className="absolute inset-0 flex flex-col items-center justify-center gap-8 overflow-auto bg-dark-900 bg-cover bg-center px-6 py-10"
-      style={{
-        backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.8)), url("${BACKGROUND_URL}")`,
-      }}
+      style={pageStyle}
     >
+      <div className="absolute right-4 top-4 z-10">
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          aria-controls="start-background-menu"
+          onClick={() => setMenuOpen((open) => !open)}
+          className="flex h-9 items-center rounded-full bg-dark-800/90 px-4 text-sm font-medium text-gray-200 shadow-lg transition duration-150 ease-out hover:-translate-y-0.5 hover:scale-105 hover:bg-dark-700 hover:text-white hover:shadow-xl active:translate-y-0 active:scale-100 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Wallpaper
+        </button>
+      {menuOpen && (
+        <div
+          ref={menuRef}
+          id="start-background-menu"
+          role="dialog"
+          aria-label="Start page wallpaper"
+          className="absolute right-0 top-full z-10 mt-2 max-h-[70vh] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-dark-800 p-3 shadow-2xl"
+        >
+          <p className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Start page background
+          </p>
+          <button
+            type="button"
+            aria-pressed={!background.enabled}
+            onClick={() => updateBackground({ ...background, enabled: false })}
+            className={optionClass(!background.enabled)}
+          >
+            No background
+          </button>
+          <p className="mt-3 px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Gradients
+          </p>
+          <ul className="grid grid-cols-3 gap-2">
+            {GRADIENTS.map((gradient) => {
+              const selected =
+                background.enabled && background.kind === 'gradient' && background.gradient === gradient.id;
+              return (
+                <li key={gradient.id}>
+                  <button
+                    type="button"
+                    aria-label={gradient.label}
+                    aria-pressed={selected}
+                    onClick={() =>
+                      updateBackground({ ...background, enabled: true, kind: 'gradient', gradient: gradient.id })
+                    }
+                    className={`flex w-full flex-col rounded-lg p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      selected ? 'bg-dark-700 ring-2 ring-accent' : 'hover:bg-dark-700'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="block h-10 w-full rounded-md"
+                      style={{ backgroundImage: gradient.css }}
+                    />
+                    <span className="mt-1 block w-full truncate text-xs text-gray-300">{gradient.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {images.length > 0 && (
+            <ul className="mt-2 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
+              {images.map((file) => {
+                const selected = background.enabled && background.kind === 'image' && background.file === file;
+                return (
+                  <li key={file}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => updateBackground({ ...background, enabled: true, kind: 'image', file })}
+                      className={`flex w-full flex-col rounded-lg p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        selected ? 'bg-dark-700 ring-2 ring-accent' : 'hover:bg-dark-700'
+                      }`}
+                    >
+                      <img
+                        src={mediaUrl(file)}
+                        alt=""
+                        loading="lazy"
+                        className="h-16 w-full rounded-md object-cover"
+                      />
+                      <span className="mt-1 block w-full truncate text-xs text-gray-300">{file}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {images.length === 0 && (
+            <p className="mt-2 px-1 text-xs text-gray-400">
+              No images in the media folder. Add .jpg, .png, .webp or .gif files there, then restart LuxTune.
+            </p>
+          )}
+        </div>
+      )}
+      </div>
       <h1 className="text-center text-5xl font-bold tracking-tight text-white sm:text-7xl">
         <span className="text-accent">{BRAND}</span> browser
       </h1>

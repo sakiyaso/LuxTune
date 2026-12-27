@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('open-settings', (_event, tab) => callback(tab));
   },
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  listMediaImages: () => ipcRenderer.invoke('list-media-images'),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   setLastDownloadDir: (dirPath) => ipcRenderer.invoke('set-last-download-dir', dirPath),
