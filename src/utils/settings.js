@@ -5,9 +5,22 @@ export const DEFAULT_SETTINGS = {
   brightness: 100,
   startupVolume: 70,
   customColor: '#1db954',
+  background: 'none',
 };
 
 export const CUSTOM_THEME_ID = 'custom';
+
+export const NO_BACKGROUND_ID = 'none';
+
+// Gradients drawn behind the app layout. The stops are dark so white text stays readable.
+export const GRADIENTS = {
+  sunset: { label: 'Sunset', css: 'linear-gradient(135deg, #3b0764 0%, #9a3412 100%)' },
+  ocean: { label: 'Ocean', css: 'linear-gradient(160deg, #0c4a6e 0%, #1e1b4b 100%)' },
+  aurora: { label: 'Aurora', css: 'linear-gradient(135deg, #064e3b 0%, #1e3a8a 55%, #4c1d95 100%)' },
+  ember: { label: 'Ember', css: 'linear-gradient(145deg, #450a0a 0%, #7c2d12 60%, #292524 100%)' },
+  night: { label: 'Night', css: 'linear-gradient(180deg, #0f172a 0%, #312e81 100%)' },
+  mint: { label: 'Mint', css: 'linear-gradient(135deg, #134e4a 0%, #14532d 100%)' },
+};
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -165,6 +178,11 @@ export function normalizeSettings(input) {
       typeof source.customColor === 'string' && HEX_COLOR.test(source.customColor)
         ? source.customColor.toLowerCase()
         : DEFAULT_SETTINGS.customColor,
+    background:
+      source.background === NO_BACKGROUND_ID ||
+      Object.prototype.hasOwnProperty.call(GRADIENTS, source.background)
+        ? source.background
+        : DEFAULT_SETTINGS.background,
     brightness: clamp(
       Number(source.brightness),
       BRIGHTNESS_RANGE.min,
@@ -206,6 +224,11 @@ export function applySettings(settings) {
     root.style.setProperty(`--c-${name}`, triplet);
   });
   root.classList.toggle('light-theme', Boolean(palette.light));
+
+  const gradient = GRADIENTS[settings.background];
+  const useGradient = Boolean(gradient) && !palette.light;
+  root.style.setProperty('--app-gradient', useGradient ? gradient.css : 'none');
+  root.classList.toggle('gradient-bg', useGradient);
 
   const appRoot = document.getElementById('root');
   if (appRoot) {

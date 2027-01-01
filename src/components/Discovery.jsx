@@ -20,7 +20,6 @@ const SERVICES = [
     label: 'SoundCloud',
     domain: 'soundcloud.com',
     url: 'https://soundcloud.com/',
-    signInUrl: 'https://soundcloud.com/signin',
     partition: 'persist:soundcloud',
   },
   {
@@ -28,7 +27,6 @@ const SERVICES = [
     label: 'Spotify',
     domain: 'open.spotify.com',
     url: 'https://open.spotify.com/',
-    signInUrl: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F',
     partition: 'persist:spotify',
   },
   {
@@ -70,20 +68,12 @@ export default function Discovery({ onVideoChange }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  // YouTube Music sign-in through the main-process login window: 'idle' | 'loading' | 'signedIn'.
-  const [ytLogin, setYtLogin] = useState('idle');
-  const loginInFlight = useRef(false);
   const webviewRef = useRef(null);
-  const activeServiceIdRef = useRef(serviceId);
-
-  useEffect(() => {
-    activeServiceIdRef.current = serviceId;
-  }, [serviceId]);
 
   const service = SERVICES.find((item) => item.id === serviceId) || SERVICES[0];
   const stage = stages[service.id] || 'prompt';
-  // YouTube Music and the Browser tab need no sign-in, so they have no sign-in overlay.
-  const needsSignIn = service.id !== YT_ID && service.id !== BROWSER_ID;
+  // No service shows a sign-in overlay. The overlay only appears when a page fails to load.
+  const needsSignIn = false;
 
   // Clears the reported track when this view closes, so the Download button never acts on a stale track.
   useEffect(() => () => {
@@ -169,34 +159,6 @@ export default function Discovery({ onVideoChange }) {
     webviewRef.current.loadURL(service.signInUrl).catch(() => {});
   };
 
-  // idle -> loading -> (signedIn | idle). A false result or a thrown error returns to idle.
-  const handleYoutubeLogin = async () => {
-    const login = window.electronAPI?.loginYtmusic;
-    if (loginInFlight.current || !login) return;
-    loginInFlight.current = true;
-    setYtLogin('loading');
-
-    let signedIn = false;
-    try {
-      signedIn = (await login()) === true;
-    } catch {
-      signedIn = false;
-    } finally {
-      loginInFlight.current = false;
-    }
-
-    if (!signedIn) {
-      setYtLogin('idle');
-      return;
-    }
-    setYtLogin('signedIn');
-    // Reload so the embedded view picks up the new cookies. If another service is showing,
-    // its YouTube Music view remounts with the cookies when the user switches back.
-    if (activeServiceIdRef.current === YT_ID && webviewRef.current) {
-      webviewRef.current.reload();
-    }
-  };
-
   const handleRetry = () => {
     if (needsSignIn) {
       handleSignIn();
@@ -221,17 +183,6 @@ export default function Discovery({ onVideoChange }) {
             </p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            {service.id === YT_ID && (
-              <button
-                type="button"
-                onClick={handleYoutubeLogin}
-                disabled={ytLogin !== 'idle'}
-                aria-busy={ytLogin === 'loading'}
-                className="px-3 py-1.5 bg-accent text-black rounded-lg text-xs font-medium hover:bg-accent-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-dark-900"
-              >
-                {ytLogin === 'loading' ? 'Signing in...' : ytLogin === 'signedIn' ? 'Signed in' : 'Log in'}
-              </button>
-            )}
             <button
               type="button"
               onClick={handleReload}

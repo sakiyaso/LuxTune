@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { THEMES, BRIGHTNESS_RANGE, CUSTOM_THEME_ID } from '../utils/settings';
+import { THEMES, BRIGHTNESS_RANGE, CUSTOM_THEME_ID, GRADIENTS, NO_BACKGROUND_ID } from '../utils/settings';
+
+const BACKGROUND_OPTIONS = [
+  { id: NO_BACKGROUND_ID, label: 'None', css: null },
+  ...Object.entries(GRADIENTS).map(([id, gradient]) => ({
+    id,
+    label: gradient.label,
+    css: gradient.css,
+  })),
+];
 
 const TABS = [
   { id: 'appearance', label: 'Appearance' },
@@ -10,6 +19,7 @@ const TABS = [
 
 function AppearancePanel({ settings, onChange }) {
   const isCustom = settings.theme === CUSTOM_THEME_ID;
+  const isLightTheme = Boolean(THEMES[settings.theme]?.light);
   return (
     <div className="space-y-6">
       <section>
@@ -67,6 +77,38 @@ function AppearancePanel({ settings, onChange }) {
               />
             </label>
           </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-sm font-medium text-gray-300 mb-2">Background gradient</h3>
+        {isLightTheme && (
+          <p className="text-xs text-gray-500 mb-2">Gradients are available only with dark themes.</p>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          {BACKGROUND_OPTIONS.map((option) => {
+            const selected = settings.background === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                disabled={isLightTheme}
+                onClick={() => onChange({ background: option.id })}
+                aria-pressed={selected}
+                className={`flex flex-col gap-2 p-2 rounded-xl border text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  selected
+                    ? 'border-accent text-white'
+                    : 'border-gray-700 text-gray-400 hover:text-white hover:border-gray-600'
+                }`}
+              >
+                <span
+                  className="block h-8 w-full rounded-lg border border-gray-600 bg-dark-900"
+                  style={option.css ? { backgroundImage: option.css } : undefined}
+                />
+                {option.label}
+              </button>
+            );
+          })}
         </div>
       </section>
 

@@ -75,6 +75,55 @@ input[type="range"]::-webkit-slider-runnable-track {
   border-radius: 2px;
 }
 
+/* Dark scrim on top of the gradient keeps text readable on any preset. */
+.gradient-bg #root {
+  background-image: linear-gradient(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.4)), var(--app-gradient);
+}
+
+/* Layout wrappers stay clear. The extra class outranks the panel rules below. */
+.gradient-bg .app-root.bg-dark-900,
+.gradient-bg .app-main.bg-dark-900 {
+  background-color: transparent;
+}
+
+/* Panels become slightly see-through so the gradient reaches the whole app. */
+.gradient-bg .bg-dark-950 {
+  background-color: rgb(var(--c-dark-950) / 0.55);
+}
+
+.gradient-bg .bg-dark-900 {
+  background-color: rgb(var(--c-dark-900) / 0.55);
+}
+
+.gradient-bg .bg-dark-800 {
+  background-color: rgb(var(--c-dark-800) / 0.55);
+}
+
+.gradient-bg .bg-dark-700 {
+  background-color: rgb(var(--c-dark-700) / 0.55);
+}
+
+/* Dialogs and overlays stay solid so the content behind them never shows through. */
+.gradient-bg .fixed.bg-dark-950,
+.gradient-bg .fixed .bg-dark-950 {
+  background-color: rgb(var(--c-dark-950));
+}
+
+.gradient-bg .fixed.bg-dark-900,
+.gradient-bg .fixed .bg-dark-900 {
+  background-color: rgb(var(--c-dark-900));
+}
+
+.gradient-bg .fixed.bg-dark-800,
+.gradient-bg .fixed .bg-dark-800 {
+  background-color: rgb(var(--c-dark-800));
+}
+
+.gradient-bg .fixed.bg-dark-700,
+.gradient-bg .fixed .bg-dark-700 {
+  background-color: rgb(var(--c-dark-700));
+}
+
 ::selection {
   background-color: rgb(var(--c-accent) / 0.3);
 }

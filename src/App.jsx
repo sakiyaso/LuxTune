@@ -113,7 +113,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="flex flex-col h-screen bg-dark-900 text-white">
+    <div className="app-root flex flex-col h-screen bg-dark-900 text-white">
       <div className="flex flex-1 overflow-hidden">
         <Sidebar
           folders={lib.library.folders || []}
@@ -135,7 +135,7 @@ export default function App() {
           onSetVolume={player.setVolume}
         />
 
-        <main className="flex-1 overflow-hidden bg-dark-900">
+        <main className="app-main flex-1 overflow-hidden bg-dark-900">
           {showDiscovery ? (
             <Discovery onVideoChange={setYtVideoId} />
           ) : (
