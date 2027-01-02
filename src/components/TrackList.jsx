@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { formatDuration, getCoverUrl, defaultCoverArt } from '../utils/metadata';
+import FavoriteButton from './FavoriteButton';
 
 export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, onAddTrackToFolder }) {
   const [contextMenu, setContextMenu] = useState(null);
@@ -34,7 +35,7 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
 
   return (
     <div className="flex flex-col">
-      <div className="grid grid-cols-[40px_1fr_1fr_1fr_60px] gap-3 px-4 py-2 text-xs text-gray-500 uppercase tracking-wider border-b border-gray-800 sticky top-0 bg-dark-900 z-10">
+      <div className="grid grid-cols-[40px_1fr_1fr_1fr_84px] gap-3 px-4 py-2 text-xs text-gray-500 uppercase tracking-wider border-b border-gray-800 sticky top-0 bg-dark-900 z-10">
         <span>#</span>
         <span>Title</span>
         <span>Artist</span>
@@ -48,7 +49,7 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
           return (
             <div
               key={track.id}
-              className={`grid grid-cols-[40px_1fr_1fr_1fr_60px] gap-3 px-4 py-2 items-center cursor-pointer transition-colors group focus:outline-none ${
+              className={`grid grid-cols-[40px_1fr_1fr_1fr_84px] gap-3 px-4 py-2 items-center cursor-pointer transition-colors group focus:outline-none ${
                 isActive ? 'bg-accent/10 text-accent' : 'text-gray-300 hover:bg-dark-800 hover:text-white focus-visible:bg-accent/5'
               }`}
               onClick={() => onPlayTrack(track)}
@@ -95,7 +96,10 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
 
               <span className="text-sm truncate">{track.artist}</span>
               <span className="text-sm truncate">{track.album}</span>
-              <span className="text-sm text-right text-gray-500">{formatDuration(track.duration)}</span>
+              <div className="flex items-center justify-end gap-1 min-w-0">
+                <FavoriteButton track={track} />
+                <span className="text-sm text-right text-gray-500 tabular-nums">{formatDuration(track.duration)}</span>
+              </div>
             </div>
           );
         })}
