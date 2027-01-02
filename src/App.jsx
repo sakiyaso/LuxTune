@@ -11,6 +11,7 @@ import SettingsModal from './components/SettingsModal';
 import { loadSettings, saveSettings, applySettings } from './utils/settings';
 import useAudioPlayer from './hooks/useAudioPlayer';
 import useLibrary from './hooks/useLibrary';
+import usePlayTracking from './hooks/usePlayTracking';
 
 // Playback time re-renders App several times a second. These skip that unless their props change.
 const MemoSidebar = memo(Sidebar);
@@ -20,6 +21,7 @@ const MemoDiscovery = memo(Discovery);
 export default function App() {
   const lib = useLibrary();
   const player = useAudioPlayer();
+  usePlayTracking(player);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [showDownloader, setShowDownloader] = useState(false);
   const [showFolderManager, setShowFolderManager] = useState(false);

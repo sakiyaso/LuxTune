@@ -2,6 +2,7 @@ import React from 'react';
 import { getCoverUrl, defaultCoverArt, formatDuration } from '../utils/metadata';
 import DownloadButton from './DownloadButton';
 import VolumeControl from './VolumeControl';
+import FavoriteButton from './FavoriteButton';
 
 export default function Player({
   currentTrack,
@@ -77,6 +78,8 @@ export default function Player({
           <div className="text-sm text-gray-500">No track selected</div>
         )}
       </div>
+
+      {currentTrack && <FavoriteButton track={currentTrack} />}
 
       {/* Controls: hidden in compact mode, where the embedded browser has its own */}
       {!compact && (

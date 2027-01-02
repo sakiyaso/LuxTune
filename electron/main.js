@@ -130,6 +130,7 @@ async function readTrackMetadata(filePath) {
     artist: common.artist || 'Unknown Artist',
     album: common.album || 'Unknown Album',
     year: common.year ? String(common.year) : '',
+    genre: common.genre?.[0] || 'Unknown Genre',
     duration: format.duration || 0,
     coverArt,
     folders: [],

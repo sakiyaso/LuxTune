@@ -29,6 +29,8 @@ export default function useAudioPlayer() {
   const repeatModeRef = useRef('off');
   const queueRef = useRef([]);
   const currentIndexRef = useRef(-1);
+  // Set by queue edits so the playing track is not reloaded from the start.
+  const keepPlaybackRef = useRef(false);
 
   useEffect(() => { isShuffleRef.current = isShuffle; }, [isShuffle]);
   useEffect(() => { repeatModeRef.current = repeatMode; }, [repeatMode]);
@@ -85,6 +87,8 @@ export default function useAudioPlayer() {
 
   useEffect(() => {
     const audio = audioRef.current;
+    const keepPlayback = keepPlaybackRef.current;
+    keepPlaybackRef.current = false;
     if (!audio || currentIndex < 0 || currentIndex >= queue.length) return;
 
     const track = queue[currentIndex];
@@ -92,8 +96,10 @@ export default function useAudioPlayer() {
     const url = getMediaUrl(track.filePath);
     if (!url) return;
 
-    audio.src = url;
-    audio.play().catch(() => {});
+    if (!keepPlayback) {
+      audio.src = url;
+      audio.play().catch(() => {});
+    }
 
     if (preloadRef.current) {
       preloadRef.current.src = '';
@@ -229,8 +235,71 @@ export default function useAudioPlayer() {
     });
   }, []);
 
+  const applyQueue = useCallback((nextQueue) => {
+    keepPlaybackRef.current = true;
+    queueRef.current = nextQueue;
+    setQueue(nextQueue);
+  }, []);
+
+  const insertIntoQueue = useCallback((track, playNext) => {
+    const q = queueRef.current;
+    const ci = currentIndexRef.current;
+    if (ci < 0 || q.length === 0) {
+      queueRef.current = [track];
+      currentIndexRef.current = 0;
+      setTrackList([track]);
+      setQueue([track]);
+      setCurrentIndex(0);
+      return;
+    }
+    const nextQueue = [...q];
+    nextQueue.splice(playNext ? ci + 1 : q.length, 0, track);
+    setTrackList((list) => [...list, track]);
+    applyQueue(nextQueue);
+  }, [applyQueue]);
+
+  const addToQueue = useCallback((track) => insertIntoQueue(track, false), [insertIntoQueue]);
+  const playNext = useCallback((track) => insertIntoQueue(track, true), [insertIntoQueue]);
+
+  // Only upcoming entries can be moved or removed; indexes refer to `queue`.
+  const moveInQueue = useCallback((from, to) => {
+    const q = queueRef.current;
+    const first = currentIndexRef.current + 1;
+    if (from === to || from < first || to < first || from >= q.length || to >= q.length) return;
+    const nextQueue = [...q];
+    const [moved] = nextQueue.splice(from, 1);
+    nextQueue.splice(to, 0, moved);
+    applyQueue(nextQueue);
+  }, [applyQueue]);
+
+  const removeFromQueue = useCallback((index) => {
+    const q = queueRef.current;
+    if (index <= currentIndexRef.current || index >= q.length) return;
+    const removed = q[index];
+    setTrackList((list) => {
+      const at = list.findIndex((t) => t.id === removed.id);
+      return at < 0 ? list : list.filter((_, i) => i !== at);
+    });
+    applyQueue(q.filter((_, i) => i !== index));
+  }, [applyQueue]);
+
+  const clearQueue = useCallback(() => {
+    const q = queueRef.current;
+    const ci = currentIndexRef.current;
+    if (q.length <= ci + 1) return;
+    const kept = q.slice(0, ci + 1);
+    setTrackList(kept);
+    applyQueue(kept);
+  }, [applyQueue]);
+
   return {
     currentTrack,
+    currentIndex,
+    addToQueue,
+    playNext,
+    moveInQueue,
+    removeFromQueue,
+    clearQueue,
     isPlaying,
     currentTime,
     duration,
