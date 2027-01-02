@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react';
 import Sidebar from './components/Sidebar';
 import Library from './components/Library';
 import Player from './components/Player';
@@ -11,6 +11,11 @@ import SettingsModal from './components/SettingsModal';
 import { loadSettings, saveSettings, applySettings } from './utils/settings';
 import useAudioPlayer from './hooks/useAudioPlayer';
 import useLibrary from './hooks/useLibrary';
+
+// Playback time re-renders App several times a second. These skip that unless their props change.
+const MemoSidebar = memo(Sidebar);
+const MemoLibrary = memo(Library);
+const MemoDiscovery = memo(Discovery);
 
 export default function App() {
   const lib = useLibrary();
@@ -25,16 +30,37 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState(null);
   const searchRef = useRef(null);
 
-  const tracks = lib.getFilteredTracks();
+  const tracks = useMemo(() => lib.getFilteredTracks(), [lib.getFilteredTracks]);
+  const folders = useMemo(() => lib.library.folders || [], [lib.library.folders]);
 
-  const trackCounts = {};
-  if (lib.library.folders) {
-    lib.library.folders.forEach((f) => {
-      trackCounts[f.id] = lib.library.tracks.filter(
+  const trackCounts = useMemo(() => {
+    const counts = {};
+    folders.forEach((f) => {
+      counts[f.id] = lib.library.tracks.filter(
         (t) => t.folders && t.folders.includes(f.id)
       ).length;
     });
-  }
+    return counts;
+  }, [folders, lib.library.tracks]);
+
+  const handleSelectFolder = useCallback(
+    (id) => {
+      setShowDiscovery(false);
+      lib.setActiveFolder(id);
+    },
+    [lib.setActiveFolder]
+  );
+
+  const handleSelectDirPath = useCallback(
+    (dirPath) => {
+      setShowDiscovery(false);
+      lib.setActiveDirPath(dirPath);
+    },
+    [lib.setActiveDirPath]
+  );
+
+  const openDiscovery = useCallback(() => setShowDiscovery(true), []);
+  const openDownloader = useCallback(() => setShowDownloader(true), []);
 
   const activeFolderName = lib.activeDirPath !== null
     ? (lib.activeDirPath === '.' ? 'Root' : lib.activeDirPath.split('/').pop())
@@ -115,10 +141,10 @@ export default function App() {
   return (
     <div className="app-root flex flex-col h-screen bg-dark-900 text-white">
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar
-          folders={lib.library.folders || []}
+        <MemoSidebar
+          folders={folders}
           activeFolder={lib.activeFolder}
-          onSelectFolder={(id) => { setShowDiscovery(false); lib.setActiveFolder(id); }}
+          onSelectFolder={handleSelectFolder}
           onAddFolder={lib.createFolder}
           onRenameFolder={lib.renameFolder}
           onDeleteFolder={lib.deleteFolder}
@@ -128,26 +154,26 @@ export default function App() {
           collapsed={sidebarCollapsed}
           tracks={lib.library.tracks}
           activeDirPath={lib.activeDirPath}
-          onSelectDirPath={(dirPath) => { setShowDiscovery(false); lib.setActiveDirPath(dirPath); }}
+          onSelectDirPath={handleSelectDirPath}
           discoveryActive={showDiscovery}
-          onOpenDiscovery={() => setShowDiscovery(true)}
+          onOpenDiscovery={openDiscovery}
           volume={player.volume}
           onSetVolume={player.setVolume}
         />
 
         <main className="app-main flex-1 overflow-hidden bg-dark-900">
           {showDiscovery ? (
-            <Discovery onVideoChange={setYtVideoId} />
+            <MemoDiscovery onVideoChange={setYtVideoId} />
           ) : (
-            <Library
+            <MemoLibrary
               tracks={tracks}
               currentTrack={player.currentTrack}
               onPlayTrack={handlePlayTrack}
-              folders={lib.library.folders || []}
+              folders={folders}
               onAddTrackToFolder={lib.addTrackToFolder}
               onRescan={lib.rescan}
               isScanning={lib.isScanning}
-              onOpenDownloader={() => setShowDownloader(true)}
+              onOpenDownloader={openDownloader}
               searchRef={searchRef}
               activeFolder={lib.activeFolder}
               folderName={activeFolderName}

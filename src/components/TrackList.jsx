@@ -48,8 +48,8 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
           return (
             <div
               key={track.id}
-              className={`grid grid-cols-[40px_1fr_1fr_1fr_60px] gap-3 px-4 py-2 items-center cursor-pointer transition-colors group ${
-                isActive ? 'bg-dark-700 text-accent' : 'text-gray-300 hover:bg-dark-800 hover:text-white'
+              className={`grid grid-cols-[40px_1fr_1fr_1fr_60px] gap-3 px-4 py-2 items-center cursor-pointer transition-colors group focus:outline-none ${
+                isActive ? 'bg-accent/10 text-accent' : 'text-gray-300 hover:bg-dark-800 hover:text-white focus-visible:bg-accent/5'
               }`}
               onClick={() => onPlayTrack(track)}
               onContextMenu={(e) => handleContextMenu(e, track)}
@@ -84,6 +84,8 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
                 <img
                   src={track.coverArt ? getCoverUrl(track.coverArt) : defaultCoverArt()}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="w-8 h-8 rounded flex-shrink-0 object-cover bg-dark-700"
                 />
                 <span className={`text-sm truncate ${isActive ? 'text-accent font-medium' : ''}`}>
