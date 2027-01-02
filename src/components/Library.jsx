@@ -73,7 +73,7 @@ export default function Library({
 
           <button
             onClick={() => window.location.reload()}
-            className="flex items-center gap-1.5 px-2 py-1.5 text-sm text-gray-400 hover:text-white rounded-md transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-dark-700 text-gray-300 rounded-lg text-xs font-medium hover:bg-dark-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             title="Reload app"
             aria-label="Reload app"
           >
@@ -86,7 +86,7 @@ export default function Library({
           <button
             onClick={onRescan}
             disabled={isScanning}
-            className="flex items-center gap-1.5 px-2 py-1.5 text-sm text-gray-400 hover:text-white rounded-md transition-colors disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-dark-700 text-gray-300 rounded-lg text-xs font-medium hover:bg-dark-800 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
             title="Rescan library"
             aria-label="Rescan library"
           >
@@ -103,7 +103,7 @@ export default function Library({
 
           <button
             onClick={onOpenDownloader}
-            className="flex items-center gap-1.5 px-2 py-1.5 text-sm text-accent hover:text-accent-hover rounded-md transition-colors font-medium"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-dark-700 text-accent rounded-lg text-xs font-medium hover:bg-dark-800 hover:text-accent-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             title="Download music"
             aria-label="Download music"
           >
