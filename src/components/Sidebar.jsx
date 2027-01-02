@@ -1,5 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import VolumeControl from './VolumeControl';
+import SidebarViews from './SidebarViews';
+import SidebarBlock from './SidebarBlock';
+import {
+  loadSidebarLayout,
+  saveSidebarLayout,
+  loadHiddenBlocks,
+  saveHiddenBlocks,
+  moveBlock,
+  SIDEBAR_BLOCK_LABELS,
+} from '../utils/sidebarLayout';
 
 function buildDirTree(tracks) {
   const dirCounts = {};
@@ -147,8 +157,16 @@ export default function Sidebar({
   onSelectDirPath,
   discoveryActive,
   onOpenDiscovery,
+  activeView,
+  onSelectView,
   volume,
   onSetVolume,
+  queueCount,
+  queueOpen,
+  onToggleQueue,
+  downloadCount,
+  downloadsOpen,
+  onToggleDownloads,
 }) {
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -156,11 +174,48 @@ export default function Sidebar({
   const [editName, setEditName] = useState('');
   const [contextMenu, setContextMenu] = useState(null);
   const [dragOver, setDragOver] = useState(null);
-  const [dirSectionExpanded, setDirSectionExpanded] = useState(true);
+  const [dirSectionExpanded, setDirSectionExpanded] = useState(false);
   const [playlistSectionExpanded, setPlaylistSectionExpanded] = useState(true);
   const [toggleAll, setToggleAll] = useState({ id: 0, open: false });
   const [dirQuery, setDirQuery] = useState('');
   const [debouncedDirQuery, setDebouncedDirQuery] = useState('');
+  const [layout, setLayout] = useState(loadSidebarLayout);
+  const [hiddenBlocks, setHiddenBlocks] = useState(loadHiddenBlocks);
+  // Holds the order and hidden list being edited. It is null outside edit mode.
+  const [draftLayout, setDraftLayout] = useState(null);
+  const editing = draftLayout !== null;
+  const order = draftLayout ? draftLayout.order : layout;
+  const hiddenIds = draftLayout ? draftLayout.hidden : hiddenBlocks;
+
+  const blockProps = (id) => ({
+    id,
+    label: SIDEBAR_BLOCK_LABELS[id],
+    position: order.indexOf(id),
+    total: order.length,
+    editing,
+    hidden: hiddenIds.includes(id),
+    onMove: (delta) =>
+      setDraftLayout((draft) => ({ ...draft, order: moveBlock(draft.order, id, delta) })),
+    onToggleHidden: () =>
+      setDraftLayout((draft) => ({
+        ...draft,
+        hidden: draft.hidden.includes(id)
+          ? draft.hidden.filter((hiddenId) => hiddenId !== id)
+          : [...draft.hidden, id],
+      })),
+  });
+
+  const toggleEditLayout = () => {
+    if (editing) {
+      saveSidebarLayout(draftLayout.order);
+      saveHiddenBlocks(draftLayout.hidden);
+      setLayout(draftLayout.order);
+      setHiddenBlocks(draftLayout.hidden);
+      setDraftLayout(null);
+    } else {
+      setDraftLayout({ order: layout, hidden: hiddenBlocks });
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedDirQuery(dirQuery.trim().toLowerCase()), 200);
@@ -228,19 +283,7 @@ export default function Sidebar({
 
   if (collapsed) {
     return (
-      <div className="w-12 bg-dark-800 border-r border-gray-800 flex flex-col items-center py-4 gap-3 flex-shrink-0">
-        <button
-          onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
-          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
-            activeFolder === null && activeDirPath === null && !discoveryActive ? 'bg-accent text-black' : 'text-gray-400 hover:text-white hover:bg-dark-700'
-          }`}
-          title="All Music"
-          aria-label="All Music"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-          </svg>
-        </button>
+      <div className="w-12 bg-dark-800 border-r border-gray-800 flex flex-col items-center py-4 gap-3 flex-shrink-0 overflow-y-auto">
         <button
           onClick={onOpenDiscovery}
           className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
@@ -252,6 +295,57 @@ export default function Sidebar({
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
+        </button>
+        <button
+          onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
+          className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+            activeFolder === null && activeDirPath === null && !discoveryActive && !activeView ? 'bg-accent text-black' : 'text-gray-400 hover:text-white hover:bg-dark-700'
+          }`}
+          title="All Tracks"
+          aria-label="All Tracks"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </button>
+        <SidebarViews compact tracks={tracks || []} activeView={activeView} onSelectView={onSelectView} />
+        <button
+          type="button"
+          onClick={onToggleQueue}
+          aria-expanded={queueOpen}
+          aria-label={`Queue, ${queueCount} up next`}
+          title="Queue"
+          className={`relative flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:bg-dark-700 ${
+            queueOpen ? 'bg-accent text-black' : 'text-gray-400 hover:bg-dark-700 hover:text-white'
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          {queueCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[16px] px-1 rounded-full text-[10px] leading-4 tabular-nums text-black bg-accent ring-2 ring-dark-800">
+              {queueCount > 99 ? '99+' : queueCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onToggleDownloads}
+          aria-expanded={downloadsOpen}
+          aria-label={`Downloads, ${downloadCount} active`}
+          title="Downloads"
+          className={`relative flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:bg-dark-700 ${
+            downloadsOpen ? 'bg-accent text-black' : 'text-gray-400 hover:bg-dark-700 hover:text-white'
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+          </svg>
+          {downloadCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[16px] px-1 rounded-full text-[10px] leading-4 tabular-nums text-black bg-accent ring-2 ring-dark-800">
+              {downloadCount}
+            </span>
+          )}
         </button>
         {folders.map((f) => (
           <button
@@ -272,32 +366,27 @@ export default function Sidebar({
 
   return (
     <div className="w-[250px] bg-dark-800 border-r border-gray-800 flex flex-col flex-shrink-0 h-full">
-      <div className="p-4 border-b border-gray-800">
+      <div className="p-4 border-b border-gray-800 flex items-center justify-between gap-2">
         <h1 className="text-lg font-bold text-white flex items-center gap-2">
           <svg className="w-5 h-5 text-accent" fill="currentColor" viewBox="0 0 24 24">
             <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
           </svg>
           LuxTune
         </h1>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto py-2">
-        {/* All Music */}
         <button
-          onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
-          className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
-            activeFolder === null && activeDirPath === null && !discoveryActive
-              ? 'bg-dark-700 text-accent border-l-2 border-accent'
-              : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
+          type="button"
+          onClick={toggleEditLayout}
+          aria-pressed={editing}
+          className={`px-2.5 py-1 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-95 ${
+            editing ? 'bg-accent text-black font-medium' : 'text-gray-400 hover:text-white hover:bg-dark-700'
           }`}
         >
-          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-          </svg>
-          <span className="flex-1 text-sm">All Music</span>
-          <span className="text-xs text-gray-500">{totalTracks}</span>
+          {editing ? 'Done' : 'Edit layout'}
         </button>
+      </div>
 
+      <nav className="flex flex-1 flex-col overflow-y-auto py-2">
+        <SidebarBlock {...blockProps('discovery')}>
         <button
           onClick={onOpenDiscovery}
           className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
@@ -311,6 +400,71 @@ export default function Sidebar({
           </svg>
           <span className="flex-1 text-sm">Discovery</span>
         </button>
+        </SidebarBlock>
+
+        <SidebarBlock {...blockProps('allTracks')}>
+        {/* All Tracks */}
+        <button
+          onClick={() => { onSelectFolder(null); onSelectDirPath(null); }}
+          className={`w-full text-left px-4 py-2.5 flex items-center gap-3 transition-colors ${
+            activeFolder === null && activeDirPath === null && !discoveryActive && !activeView
+              ? 'bg-dark-700 text-accent border-l-2 border-accent'
+              : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
+          }`}
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+          <span className="flex-1 text-sm">All Tracks</span>
+          <span className="text-xs text-gray-500">{totalTracks}</span>
+        </button>
+        </SidebarBlock>
+
+        <SidebarBlock {...blockProps('views')}>
+        <SidebarViews tracks={tracks || []} activeView={activeView} onSelectView={onSelectView} />
+        </SidebarBlock>
+
+        <SidebarBlock {...blockProps('queue')}>
+
+        <button
+          type="button"
+          onClick={onToggleQueue}
+          aria-expanded={queueOpen}
+          className={`flex items-center gap-3 w-full px-4 py-2.5 border-l-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent active:bg-dark-700 ${
+            queueOpen
+              ? 'border-accent bg-dark-700 text-accent'
+              : 'border-transparent text-gray-300 hover:bg-dark-700 hover:text-white'
+          }`}
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h10" />
+          </svg>
+          <span className="flex-1 text-sm">Queue</span>
+          <span className="text-xs text-gray-500 tabular-nums" aria-live="polite">{queueCount}</span>
+        </button>
+        </SidebarBlock>
+
+        <SidebarBlock {...blockProps('downloads')}>
+
+        <button
+          type="button"
+          onClick={onToggleDownloads}
+          aria-expanded={downloadsOpen}
+          className={`flex items-center gap-3 w-full px-4 py-2.5 border-l-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent active:bg-dark-700 ${
+            downloadsOpen
+              ? 'border-accent bg-dark-700 text-accent'
+              : 'border-transparent text-gray-300 hover:bg-dark-700 hover:text-white'
+          }`}
+        >
+          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" />
+          </svg>
+          <span className="flex-1 text-sm">Downloads</span>
+          <span className="text-xs text-gray-500 tabular-nums" aria-live="polite">{downloadCount}</span>
+        </button>
+        </SidebarBlock>
+
+        <SidebarBlock {...blockProps('directories')}>
 
         {/* Directories Section */}
         {hasDirectories && (
@@ -419,7 +573,9 @@ export default function Sidebar({
             )}
           </>
         )}
+        </SidebarBlock>
 
+        <SidebarBlock {...blockProps('playlists')}>
         {/* Playlists Section */}
         {folders.length > 0 && (
           <>
@@ -484,6 +640,7 @@ export default function Sidebar({
             ))}
           </>
         )}
+        </SidebarBlock>
       </nav>
 
       <div className="p-3 border-t border-gray-800">

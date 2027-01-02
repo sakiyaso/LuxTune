@@ -8,24 +8,42 @@ import Discovery from './components/Discovery';
 import FolderManager from './components/FolderManager';
 import DownloadToast from './components/DownloadToast';
 import SettingsModal from './components/SettingsModal';
+import LibraryViews from './components/LibraryViews';
 import { loadSettings, saveSettings, applySettings } from './utils/settings';
 import useAudioPlayer from './hooks/useAudioPlayer';
 import useLibrary from './hooks/useLibrary';
 import usePlayTracking from './hooks/usePlayTracking';
+import QueuePanel from './components/QueuePanel';
+import DownloadsPanel from './components/DownloadsPanel';
+import useDownloads from './hooks/useDownloads';
+import { QueueActionsContext } from './utils/queueActions';
 
 // Playback time re-renders App several times a second. These skip that unless their props change.
 const MemoSidebar = memo(Sidebar);
 const MemoLibrary = memo(Library);
 const MemoDiscovery = memo(Discovery);
+const MemoLibraryViews = memo(LibraryViews);
 
 export default function App() {
   const lib = useLibrary();
   const player = useAudioPlayer();
   usePlayTracking(player);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
+  const [sidePanel, setSidePanel] = useState(null);
+  const showQueue = sidePanel === 'queue';
+  const showDownloads = sidePanel === 'downloads';
+  const toggleQueue = useCallback(() => setSidePanel((open) => (open === 'queue' ? null : 'queue')), []);
+  const toggleDownloads = useCallback(() => setSidePanel((open) => (open === 'downloads' ? null : 'downloads')), []);
+  const downloads = useDownloads();
+  const activeDownloads = downloads.filter((job) => ['queued', 'downloading', 'paused'].includes(job.state)).length;
+  const queueActions = useMemo(
+    () => ({ addToQueue: player.addToQueue, playNext: player.playNext }),
+    [player.addToQueue, player.playNext]
+  );
   const [showDownloader, setShowDownloader] = useState(false);
   const [showFolderManager, setShowFolderManager] = useState(false);
   const [showDiscovery, setShowDiscovery] = useState(false);
+  const [activeView, setActiveView] = useState(null);
   const [ytVideoId, setYtVideoId] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
@@ -48,6 +66,7 @@ export default function App() {
   const handleSelectFolder = useCallback(
     (id) => {
       setShowDiscovery(false);
+      setActiveView(null);
       lib.setActiveFolder(id);
     },
     [lib.setActiveFolder]
@@ -56,19 +75,34 @@ export default function App() {
   const handleSelectDirPath = useCallback(
     (dirPath) => {
       setShowDiscovery(false);
+      // All Tracks passes null here after selecting a folder, so clearing the view is safe.
+      setActiveView(null);
       lib.setActiveDirPath(dirPath);
     },
     [lib.setActiveDirPath]
   );
 
-  const openDiscovery = useCallback(() => setShowDiscovery(true), []);
+  const openDiscovery = useCallback(() => {
+    setActiveView(null);
+    setShowDiscovery(true);
+  }, []);
+
+  const handleSelectView = useCallback(
+    (view) => {
+      setShowDiscovery(false);
+      lib.setActiveFolder(null);
+      lib.setActiveDirPath(null);
+      setActiveView(view);
+    },
+    [lib.setActiveFolder, lib.setActiveDirPath]
+  );
   const openDownloader = useCallback(() => setShowDownloader(true), []);
 
   const activeFolderName = lib.activeDirPath !== null
     ? (lib.activeDirPath === '.' ? 'Root' : lib.activeDirPath.split('/').pop())
     : lib.activeFolder
       ? (lib.library.folders.find((f) => f.id === lib.activeFolder)?.name || 'Folder')
-      : 'All Music';
+      : 'All Tracks';
 
   const handlePlayTrack = useCallback(
     (track) => {
@@ -142,8 +176,14 @@ export default function App() {
 
   return (
     <div className="app-root flex flex-col h-screen bg-dark-900 text-white">
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden relative">
         <MemoSidebar
+          queueCount={Math.max(0, player.queue.length - player.currentIndex - 1)}
+          queueOpen={showQueue}
+          onToggleQueue={toggleQueue}
+          downloadCount={activeDownloads}
+          downloadsOpen={showDownloads}
+          onToggleDownloads={toggleDownloads}
           folders={folders}
           activeFolder={lib.activeFolder}
           onSelectFolder={handleSelectFolder}
@@ -159,32 +199,57 @@ export default function App() {
           onSelectDirPath={handleSelectDirPath}
           discoveryActive={showDiscovery}
           onOpenDiscovery={openDiscovery}
+          activeView={activeView}
+          onSelectView={handleSelectView}
           volume={player.volume}
           onSetVolume={player.setVolume}
         />
 
         <main className="app-main flex-1 overflow-hidden bg-dark-900">
-          {showDiscovery ? (
-            <MemoDiscovery onVideoChange={setYtVideoId} />
-          ) : (
-            <MemoLibrary
-              tracks={tracks}
-              currentTrack={player.currentTrack}
-              onPlayTrack={handlePlayTrack}
-              folders={folders}
-              onAddTrackToFolder={lib.addTrackToFolder}
-              onRescan={lib.rescan}
-              isScanning={lib.isScanning}
-              onOpenDownloader={openDownloader}
-              searchRef={searchRef}
-              activeFolder={lib.activeFolder}
-              folderName={activeFolderName}
-              allTracks={lib.library.tracks}
-              activeDirPath={lib.activeDirPath}
-              onSelectDirPath={lib.setActiveDirPath}
-            />
-          )}
+          <QueueActionsContext.Provider value={queueActions}>
+            {showDiscovery ? (
+              <MemoDiscovery onVideoChange={setYtVideoId} />
+            ) : activeView ? (
+              <MemoLibraryViews
+                key={activeView}
+                view={activeView}
+                tracks={lib.library.tracks}
+                currentTrack={player.currentTrack}
+                onPlayList={player.setQueueAndPlay}
+                folders={folders}
+                onAddTrackToFolder={lib.addTrackToFolder}
+              />
+            ) : (
+              <MemoLibrary
+                tracks={tracks}
+                currentTrack={player.currentTrack}
+                onPlayTrack={handlePlayTrack}
+                folders={folders}
+                onAddTrackToFolder={lib.addTrackToFolder}
+                onRescan={lib.rescan}
+                isScanning={lib.isScanning}
+                onOpenDownloader={openDownloader}
+                searchRef={searchRef}
+                activeFolder={lib.activeFolder}
+                folderName={activeFolderName}
+                allTracks={lib.library.tracks}
+                activeDirPath={lib.activeDirPath}
+                onSelectDirPath={lib.setActiveDirPath}
+              />
+            )}
+          </QueueActionsContext.Provider>
         </main>
+        {showQueue && (
+          <QueuePanel
+            queue={player.queue}
+            currentIndex={player.currentIndex}
+            onMove={player.moveInQueue}
+            onRemove={player.removeFromQueue}
+            onClear={player.clearQueue}
+            onClose={toggleQueue}
+          />
+        )}
+        {showDownloads && <DownloadsPanel jobs={downloads} onClose={toggleDownloads} />}
       </div>
 
       <Player

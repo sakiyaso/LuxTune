@@ -36,6 +36,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getAdBlockEnabled: () => ipcRenderer.invoke('get-ad-block-enabled'),
   setAdBlockEnabled: (enabled) => ipcRenderer.invoke('set-ad-block-enabled', enabled),
 
+  listDownloads: () => ipcRenderer.invoke('downloads-list'),
+  pauseDownload: (id) => ipcRenderer.invoke('downloads-pause', id),
+  resumeDownload: (id) => ipcRenderer.invoke('downloads-resume', id),
+  cancelDownload: (id) => ipcRenderer.invoke('downloads-cancel', id),
+  clearDownloads: () => ipcRenderer.invoke('downloads-clear'),
+  onDownloadsChanged: (callback) => {
+    const handler = (_event, data) => callback(data);
+    ipcRenderer.on('downloads-changed', handler);
+    return () => ipcRenderer.removeListener('downloads-changed', handler);
+  },
+
   onDownloadProgress: (callback) => {
     const handler = (_event, data) => callback(data);
     ipcRenderer.on('download-progress', handler);

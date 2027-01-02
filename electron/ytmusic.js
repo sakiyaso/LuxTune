@@ -1,8 +1,8 @@
 const { app, ipcMain, session, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
 const { resolveTools } = require('./tools');
+const { startDownload, isPending, runProcess, parseProgress } = require('./downloads');
 
 // The Browser tab uses its own partition. It may load any http(s) site, so it is kept apart from the music services.
 const BROWSER_PARTITION = 'persist:browser';
@@ -15,11 +15,6 @@ const SIGN_IN_COOKIE_NAMES = ['SAPISID', '__Secure-3PAPISID'];
 const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 const MAX_CONCURRENT_DOWNLOADS = 2;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
-const PROGRESS_PATTERN = /\[download\]\s+([\d.]+)%/;
-
-const pending = [];
-const jobs = new Map();
-let running = 0;
 
 function isAllowedHost(hostname) {
   return ALLOWED_HOSTS.some((h) => hostname === h || hostname.endsWith(`.${h}`));
@@ -111,79 +106,57 @@ function describeFailure(err, stderr) {
   return lines.length > 0 ? lines[lines.length - 1] : 'The download failed.';
 }
 
-function sendProgress(job, percent) {
-  const { sender } = job;
-  if (!sender.isDestroyed()) {
-    sender.send('ytmusic-download-progress', { videoId: job.videoId, percent });
-  }
-}
-
-async function runDownload(job) {
+async function runDownload(videoId, sender, signal, update) {
   const tools = await resolveTools();
-  return new Promise((resolve) => {
-    const musicDir = app.getPath('music');
-    fs.mkdirSync(musicDir, { recursive: true });
+  const musicDir = app.getPath('music');
+  fs.mkdirSync(musicDir, { recursive: true });
 
-    // The video ID is validated before this point. execFile never uses a shell.
-    const args = [
-      '--no-playlist',
-      '--no-warnings',
-      '--newline',
-      '--no-simulate',
-      '--extract-audio',
-      '--audio-format', 'mp3',
-      '--audio-quality', '0',
-      '--embed-metadata',
-      '--embed-thumbnail',
-      '--print', 'after_move:filepath',
-      '-o', path.join(musicDir, '%(artist,uploader)s - %(title)s.%(ext)s'),
-      `https://music.youtube.com/watch?v=${job.videoId}`,
-    ];
+  // The video ID is validated before this point. spawn does not use a shell.
+  const args = [
+    '--no-playlist',
+    '--no-warnings',
+    '--newline',
+    '--progress',
+    '--no-simulate',
+    '--extract-audio',
+    '--audio-format', 'mp3',
+    '--audio-quality', '0',
+    '--embed-metadata',
+    '--embed-thumbnail',
+    '--print', 'before_dl:TITLE=%(title)s',
+    '--print', 'after_move:FILEPATH=%(filepath)s',
+    '-o', path.join(musicDir, '%(artist,uploader)s - %(title)s.%(ext)s'),
+    `https://music.youtube.com/watch?v=${videoId}`,
+  ];
 
-    const child = execFile(
-      tools.ytDlp,
+  let filePath = null;
+  let outcome;
+  try {
+    outcome = await runProcess({
+      command: tools.ytDlp,
       args,
-      { env: tools.env, timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: 16 * 1024 * 1024 },
-      (err, stdoutText, stderrText) => {
-        if (err) {
-          resolve({ ok: false, error: describeFailure(err, stderrText || '') });
-          return;
+      env: tools.env,
+      signal,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      onLine: (line) => {
+        const progress = parseProgress(line);
+        if (progress) {
+          update(progress);
+          if (!signal.aborted && !sender.isDestroyed()) {
+            sender.send('ytmusic-download-progress', { videoId, percent: progress.percent });
+          }
+        } else if (line.startsWith('TITLE=')) {
+          update({ title: line.slice('TITLE='.length) });
+        } else if (line.startsWith('FILEPATH=')) {
+          filePath = line.slice('FILEPATH='.length);
         }
-        const filePath = (stdoutText || '')
-          .split('\n')
-          .map((line) => line.trim())
-          .filter((line) => line.startsWith(musicDir))
-          .pop() || null;
-        resolve({ ok: true, filePath });
       },
-    );
-
-    let partial = '';
-    child.stdout.on('data', (chunk) => {
-      partial += chunk.toString();
-      const lines = partial.split('\n');
-      partial = lines.pop();
-      for (const line of lines) {
-        const match = line.match(PROGRESS_PATTERN);
-        if (match) sendProgress(job, parseFloat(match[1]));
-      }
     });
-  });
-}
-
-function pump() {
-  while (running < MAX_CONCURRENT_DOWNLOADS && pending.length > 0) {
-    const job = pending.shift();
-    running += 1;
-    runDownload(job)
-      .catch((err) => ({ ok: false, error: (err && err.message) || 'The download failed.' }))
-      .then((result) => {
-        running -= 1;
-        jobs.delete(job.videoId);
-        job.resolve(result);
-        pump();
-      });
+  } catch (err) {
+    return { ok: false, error: describeFailure(err, '') };
   }
+  if (outcome.code === 0) return { ok: true, filePath };
+  return { ok: false, error: describeFailure({ killed: outcome.timedOut }, outcome.stderr) };
 }
 
 function registerYtmusicHandlers() {
@@ -191,14 +164,15 @@ function registerYtmusicHandlers() {
     if (typeof rawId !== 'string' || !VIDEO_ID_PATTERN.test(rawId)) {
       return { ok: false, error: 'Invalid track id.' };
     }
-    if (jobs.has(rawId)) {
+    if (isPending('ytmusic', rawId)) {
       return { ok: false, error: 'This track is already downloading.' };
     }
-    return new Promise((resolve) => {
-      const job = { videoId: rawId, sender: event.sender, resolve };
-      jobs.set(rawId, job);
-      pending.push(job);
-      pump();
+    return startDownload({
+      title: rawId,
+      key: rawId,
+      group: 'ytmusic',
+      limit: MAX_CONCURRENT_DOWNLOADS,
+      run: (signal, update) => runDownload(rawId, event.sender, signal, update),
     });
   });
 

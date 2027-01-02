@@ -1,74 +1,58 @@
-const { spawn } = require('child_process');
 const path = require('path');
 const { resolveTools } = require('./tools');
+const { startDownload, runProcess, parseProgress } = require('./downloads');
 
 async function downloadAudio(url, outputDir, onProgress) {
   const tools = await resolveTools();
-  return new Promise((resolve, reject) => {
-    const outputTemplate = path.join(outputDir, '%(title)s.%(ext)s');
-    const args = [
-      '--extract-audio',
-      '--audio-format', 'mp3',
-      '--audio-quality', '0',
-      '--newline',
-      '-o', outputTemplate,
-      '--print', 'after_move:filepath',
-      url,
-    ];
+  const args = [
+    '--extract-audio',
+    '--audio-format', 'mp3',
+    '--audio-quality', '0',
+    '--newline',
+    '--progress',
+    '-o', path.join(outputDir, '%(title)s.%(ext)s'),
+    '--print', 'before_dl:TITLE=%(title)s',
+    '--print', 'after_move:FILEPATH=%(filepath)s',
+    '--',
+    url,
+  ];
 
-    const proc = spawn(tools.ytDlp, args, { env: tools.env });
-    let outputFilePath = '';
-    let stderrData = '';
-
-    proc.stdout.on('data', (data) => {
-      const lines = data.toString().split('\n');
-      for (const line of lines) {
-        const progressMatch = line.match(/\[download\]\s+([\d.]+)%\s+of\s+~?\s*([\d.]+\w+)\s+at\s+([\d.]+\w+\/s)\s+ETA\s+(\S+)/);
-        if (progressMatch && onProgress) {
-          onProgress({
-            percent: parseFloat(progressMatch[1]),
-            size: progressMatch[2],
-            speed: progressMatch[3],
-            eta: progressMatch[4],
-          });
-          continue;
-        }
-
-        const simpleProgress = line.match(/\[download\]\s+([\d.]+)%/);
-        if (simpleProgress && onProgress) {
-          onProgress({ percent: parseFloat(simpleProgress[1]) });
-          continue;
-        }
-
-        const trimmed = line.trim();
-        if (trimmed && !trimmed.startsWith('[') && !trimmed.startsWith('Deleting')) {
-          outputFilePath = trimmed;
-        }
+  const result = await startDownload({
+    title: url,
+    group: 'url',
+    run: async (signal, update) => {
+      let filePath = null;
+      let outcome;
+      try {
+        outcome = await runProcess({
+          command: tools.ytDlp,
+          args,
+          env: tools.env,
+          signal,
+          onLine: (line) => {
+            const progress = parseProgress(line);
+            if (progress) {
+              update(progress);
+              if (onProgress && !signal.aborted) onProgress(progress);
+            } else if (line.startsWith('TITLE=')) {
+              update({ title: line.slice('TITLE='.length) });
+            } else if (line.startsWith('FILEPATH=')) {
+              filePath = line.slice('FILEPATH='.length);
+            }
+          },
+        });
+      } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+        return { ok: false, error: 'yt-dlp is not installed or not found in PATH. Install it with: pip install yt-dlp' };
       }
-    });
-
-    proc.stderr.on('data', (data) => {
-      stderrData += data.toString();
-    });
-
-    proc.on('close', (code) => {
-      if (code === 0 && outputFilePath) {
-        resolve({ success: true, filePath: outputFilePath });
-      } else if (code === 0) {
-        resolve({ success: true, filePath: null });
-      } else {
-        reject(new Error(stderrData || `yt-dlp exited with code ${code}`));
-      }
-    });
-
-    proc.on('error', (err) => {
-      if (err.code === 'ENOENT') {
-        reject(new Error('yt-dlp is not installed or not found in PATH. Install it with: pip install yt-dlp'));
-      } else {
-        reject(err);
-      }
-    });
+      if (outcome.code === 0) return { ok: true, filePath };
+      return { ok: false, error: outcome.stderr || `yt-dlp exited with code ${outcome.code}` };
+    },
   });
+
+  return result.ok
+    ? { success: true, filePath: result.filePath }
+    : { success: false, error: result.error };
 }
 
 module.exports = { downloadAudio };

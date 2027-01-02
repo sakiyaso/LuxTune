@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { ElectronBlocker } = require('@ghostery/adblocker-electron');
 const { downloadAudio } = require('./downloader');
+const { registerDownloadHandlers } = require('./downloads');
 const { searchTracks } = require('./discovery');
 const { resolveTools } = require('./tools');
 const { attachWebviewPolicy, registerYtmusicHandlers } = require('./ytmusic');
@@ -134,6 +135,7 @@ async function readTrackMetadata(filePath) {
     duration: format.duration || 0,
     coverArt,
     folders: [],
+    addedAt: Date.now(),
   };
 }
 
@@ -324,6 +326,8 @@ ipcMain.handle('scan-library', async (_event, dirPath) => {
     if (existingMap.has(filePath)) {
       const existing = existingMap.get(filePath);
       existing.relativeDir = relativeDir;
+      // Tracks scanned before this change have no date. They get the date of the first scan that sees them.
+      if (!existing.addedAt) existing.addedAt = Date.now();
       newTracks.push(existing);
     } else {
       try {
@@ -342,6 +346,7 @@ ipcMain.handle('scan-library', async (_event, dirPath) => {
           coverArt: null,
           folders: [],
           relativeDir,
+          addedAt: Date.now(),
         });
       }
     }
@@ -530,6 +535,8 @@ ipcMain.handle('remove-track-from-folder', async (_event, trackId, folderId) => 
   }
   return library;
 });
+
+registerDownloadHandlers(() => mainWindow);
 
 ipcMain.handle('download-audio', async (_event, url, outputDir) => {
   try {

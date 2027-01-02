@@ -1,10 +1,42 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useContext } from 'react';
+import { QueueActionsContext } from '../utils/queueActions';
 import { formatDuration, getCoverUrl, defaultCoverArt } from '../utils/metadata';
 import FavoriteButton from './FavoriteButton';
 
-export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, onAddTrackToFolder }) {
+export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, onAddTrackToFolder, playCounts }) {
   const [contextMenu, setContextMenu] = useState(null);
   const menuRef = useRef(null);
+  const openerRef = useRef(null);
+  const queueActions = useContext(QueueActionsContext);
+
+  useEffect(() => {
+    const menu = menuRef.current;
+    if (!menu) return;
+    const { width, height, left, top } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+    menu.querySelector('button')?.focus();
+  }, [contextMenu]);
+
+  const closeMenu = () => {
+    setContextMenu(null);
+    openerRef.current?.focus();
+  };
+
+  const handleMenuKeyDown = (e) => {
+    // Keeps the app's global Space and arrow shortcuts from firing inside the menu.
+    e.stopPropagation();
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
+      closeMenu();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const items = [...menuRef.current.querySelectorAll('button')];
+      const offset = e.key === 'ArrowDown' ? 1 : -1;
+      const index = items.indexOf(document.activeElement);
+      items[(index + offset + items.length) % items.length]?.focus();
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = () => setContextMenu(null);
@@ -14,7 +46,8 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
 
   const handleContextMenu = (e, track) => {
     e.preventDefault();
-    setContextMenu({ trackId: track.id, x: e.clientX, y: e.clientY });
+    openerRef.current = e.currentTarget;
+    setContextMenu({ track, x: e.clientX, y: e.clientY });
   };
 
   const handleDragStart = (e, track) => {
@@ -89,9 +122,14 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
                   decoding="async"
                   className="w-8 h-8 rounded flex-shrink-0 object-cover bg-dark-700"
                 />
-                <span className={`text-sm truncate ${isActive ? 'text-accent font-medium' : ''}`}>
+                <span className={`text-sm truncate ${isActive ? 'text-accent font-medium' : ''}`} title={track.title}>
                   {track.title}
                 </span>
+                {playCounts && (
+                  <span className="flex-shrink-0 text-xs text-gray-500 tabular-nums">
+                    {playCounts[track.id]} play{playCounts[track.id] !== 1 ? 's' : ''}
+                  </span>
+                )}
               </div>
 
               <span className="text-sm truncate">{track.artist}</span>
@@ -105,22 +143,41 @@ export default function TrackList({ tracks, currentTrack, onPlayTrack, folders, 
         })}
       </div>
 
-      {contextMenu && folders.length > 0 && (
+      {contextMenu && (queueActions || folders?.length > 0) && (
         <div
           ref={menuRef}
-          className="fixed z-50 bg-dark-700 border border-gray-700 rounded-lg shadow-xl py-1 min-w-[200px]"
+          className="fixed z-50 bg-dark-700 border border-gray-700 rounded-lg shadow-xl py-1 min-w-[200px] max-h-[70vh] overflow-y-auto"
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={handleMenuKeyDown}
         >
-          <div className="px-3 py-1.5 text-xs text-gray-500 uppercase tracking-wider">Add to folder</div>
-          {folders.map((folder) => (
+          {queueActions && [
+            ['Play next', queueActions.playNext],
+            ['Add to queue', queueActions.addToQueue],
+          ].map(([label, action]) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => {
+                action(contextMenu.track);
+                closeMenu();
+              }}
+              className="w-full px-4 py-2 text-left text-sm text-gray-200 transition-colors hover:bg-dark-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            >
+              {label}
+            </button>
+          ))}
+          {folders?.length > 0 && (
+            <div className="px-3 py-1.5 text-xs text-gray-500 uppercase tracking-wider">Add to folder</div>
+          )}
+          {folders?.map((folder) => (
             <button
               key={folder.id}
               onClick={() => {
-                onAddTrackToFolder(contextMenu.trackId, folder.id);
-                setContextMenu(null);
+                onAddTrackToFolder(contextMenu.track.id, folder.id);
+                closeMenu();
               }}
-              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-dark-800 hover:text-white transition-colors flex items-center gap-2"
+              className="w-full text-left px-4 py-2 text-sm text-gray-200 hover:bg-dark-800 hover:text-white transition-colors flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
             >
               <svg className="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />

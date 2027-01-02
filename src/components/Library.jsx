@@ -61,7 +61,7 @@ export default function Library({
       <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-gray-800 flex-shrink-0">
         <div className="flex items-center gap-4 min-w-0">
           <h2 className="text-xl font-bold text-white truncate">
-            {activeFolder ? folderName : 'All Music'}
+            {activeFolder ? folderName : 'All Tracks'}
           </h2>
           <span className="text-sm text-gray-500 flex-shrink-0">
             {filteredTracks.length} track{filteredTracks.length !== 1 ? 's' : ''}
