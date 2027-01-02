@@ -40,14 +40,31 @@ function getTotalCount(node) {
   return total;
 }
 
-function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapseSignal = 0 }) {
-  const [expanded, setExpanded] = useState(false);
+// A folder is visible if it, an ancestor or a descendant matches. It is forced open if a descendant matches.
+function matchDirs(node, query, visible, forcedOpen, ancestorMatched = false) {
+  const selfMatched = node.name.toLowerCase().includes(query);
+  let descendantMatched = false;
+  for (const child of Object.values(node.children)) {
+    if (matchDirs(child, query, visible, forcedOpen, ancestorMatched || selfMatched)) {
+      descendantMatched = true;
+    }
+  }
+  if (selfMatched || descendantMatched || ancestorMatched) visible.add(node.path);
+  if (descendantMatched) forcedOpen.add(node.path);
+  return selfMatched || descendantMatched;
+}
+
+function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, toggleAll, filter }) {
+  const [expanded, setExpanded] = useState(toggleAll.open);
 
   useEffect(() => {
-    if (collapseSignal > 0) setExpanded(false);
-  }, [collapseSignal]);
-  const children = Object.values(node.children).sort((a, b) => a.name.localeCompare(b.name));
+    if (toggleAll.id > 0) setExpanded(toggleAll.open);
+  }, [toggleAll]);
+  const children = Object.values(node.children)
+    .filter((child) => !filter || filter.visible.has(child.path))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const hasChildren = children.length > 0;
+  const isOpen = expanded || Boolean(filter?.forcedOpen.has(node.path));
   const isActive = activeDirPath === node.path;
   const totalCount = getTotalCount(node);
 
@@ -57,7 +74,16 @@ function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapse
     <div>
       <button
         onClick={() => onSelectDirPath(node.path)}
-        className={`w-full text-left py-2 flex items-center gap-2 transition-colors ${
+        onKeyDown={(e) => {
+          if (!hasChildren || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setExpanded(e.key === 'ArrowRight');
+        }}
+        aria-expanded={hasChildren ? isOpen : undefined}
+        aria-current={isActive ? 'page' : undefined}
+        title={node.name}
+        className={`w-full text-left py-2 flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${
           isActive
             ? 'bg-dark-700 text-accent border-l-2 border-accent'
             : 'text-gray-300 hover:bg-dark-700 hover:text-white border-l-2 border-transparent'
@@ -70,7 +96,7 @@ function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapse
             className="w-4 h-4 flex items-center justify-center flex-shrink-0 text-gray-500 hover:text-gray-300 cursor-pointer"
           >
             <svg
-              className={`w-3 h-3 transition-transform ${expanded ? 'rotate-90' : ''}`}
+              className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-90' : ''}`}
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -86,7 +112,7 @@ function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapse
         <span className="flex-1 text-sm truncate">{node.name}</span>
         <span className="text-xs text-gray-500 flex-shrink-0">{totalCount}</span>
       </button>
-      {expanded && hasChildren && (
+      {isOpen && hasChildren && (
         <div>
           {children.map((child) => (
             <DirTreeNode
@@ -95,7 +121,8 @@ function DirTreeNode({ node, activeDirPath, onSelectDirPath, depth = 0, collapse
               activeDirPath={activeDirPath}
               onSelectDirPath={onSelectDirPath}
               depth={depth + 1}
-              collapseSignal={collapseSignal}
+              toggleAll={toggleAll}
+              filter={filter}
             />
           ))}
         </div>
@@ -131,7 +158,19 @@ export default function Sidebar({
   const [dragOver, setDragOver] = useState(null);
   const [dirSectionExpanded, setDirSectionExpanded] = useState(true);
   const [playlistSectionExpanded, setPlaylistSectionExpanded] = useState(true);
-  const [collapseSignal, setCollapseSignal] = useState(0);
+  const [toggleAll, setToggleAll] = useState({ id: 0, open: false });
+  const [dirQuery, setDirQuery] = useState('');
+  const [debouncedDirQuery, setDebouncedDirQuery] = useState('');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedDirQuery(dirQuery.trim().toLowerCase()), 200);
+    return () => clearTimeout(timer);
+  }, [dirQuery]);
+
+  const clearDirQuery = () => {
+    setDirQuery('');
+    setDebouncedDirQuery('');
+  };
 
   const dirTree = useMemo(() => buildDirTree(tracks || []), [tracks]);
   const topLevelDirs = useMemo(
@@ -139,6 +178,17 @@ export default function Sidebar({
     [dirTree]
   );
   const hasDirectories = topLevelDirs.length > 0 || dirTree.trackCount > 0;
+
+  const dirFilter = useMemo(() => {
+    if (!debouncedDirQuery) return null;
+    const visible = new Set();
+    const forcedOpen = new Set();
+    for (const node of topLevelDirs) matchDirs(node, debouncedDirQuery, visible, forcedOpen);
+    return { visible, forcedOpen };
+  }, [topLevelDirs, debouncedDirQuery]);
+
+  const shownDirs = dirFilter ? topLevelDirs.filter((node) => dirFilter.visible.has(node.path)) : topLevelDirs;
+  const showRoot = dirTree.trackCount > 0 && (!debouncedDirQuery || 'root'.includes(debouncedDirQuery));
 
   const handleCreateFolder = () => {
     if (newFolderName.trim()) {
@@ -289,17 +339,55 @@ export default function Sidebar({
 
             {dirSectionExpanded && (
               <div>
-                <div className="flex justify-end px-4 pb-1">
+                <div className="relative px-4 pb-2">
+                  <input
+                    type="text"
+                    value={dirQuery}
+                    onChange={(e) => setDirQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') clearDirQuery();
+                    }}
+                    placeholder="Filter directories"
+                    aria-label="Filter directories"
+                    className="w-full pl-3 pr-8 py-1.5 bg-dark-700 border border-gray-700 rounded-xl text-sm text-white placeholder-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  />
+                  {dirQuery && (
+                    <button
+                      type="button"
+                      onClick={clearDirQuery}
+                      className="absolute right-5 top-1 p-1.5 rounded-lg text-gray-400 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      aria-label="Clear directory filter"
+                    >
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+                <div className="flex justify-end gap-3 px-4 pb-1">
                   <button
-                    onClick={() => setCollapseSignal((n) => n + 1)}
-                    className="text-xs text-gray-500 hover:text-gray-200 transition-colors"
+                    type="button"
+                    onClick={() => setToggleAll((prev) => ({ id: prev.id + 1, open: true }))}
+                    className="rounded-md text-xs text-gray-500 hover:text-gray-200 active:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    title="Expand all folders"
+                    aria-label="Expand all folders"
+                  >
+                    Expand all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setToggleAll((prev) => ({ id: prev.id + 1, open: false }))}
+                    className="rounded-md text-xs text-gray-500 hover:text-gray-200 active:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     title="Collapse all folders"
                     aria-label="Collapse all folders"
                   >
                     Close all
                   </button>
                 </div>
-                {dirTree.trackCount > 0 && (
+                {dirFilter && shownDirs.length === 0 && !showRoot && (
+                  <p role="status" className="px-4 py-2 text-xs text-gray-500">No directories match</p>
+                )}
+                {showRoot && (
                   <button
                     onClick={() => onSelectDirPath('.')}
                     className={`w-full text-left px-4 py-2 flex items-center gap-2 transition-colors ${
@@ -316,14 +404,15 @@ export default function Sidebar({
                     <span className="text-xs text-gray-500">{dirTree.trackCount}</span>
                   </button>
                 )}
-                {topLevelDirs.map((node) => (
+                {shownDirs.map((node) => (
                   <DirTreeNode
                     key={node.path}
                     node={node}
                     activeDirPath={activeDirPath}
                     onSelectDirPath={onSelectDirPath}
                     depth={0}
-                    collapseSignal={collapseSignal}
+                    toggleAll={toggleAll}
+                    filter={dirFilter}
                   />
                 ))}
               </div>
